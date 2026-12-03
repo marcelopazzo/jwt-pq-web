@@ -95,7 +95,22 @@ File.write("public/.well-known/jwks.json", jwks.to_json)</code></pre>
 
 _payload, header = JWT.decode(token, nil, false)  # peek, unverified
 key = jwks[header["kid"]] or raise "unknown kid"
-payload, = JWT.decode(token, key, true, algorithms: [header["alg"]])</code></pre>
+payload, = JWT.decode(token, key, true, algorithms: [key.algorithm])</code></pre>
+
+    <div class="callout callout--warn">
+      <span class="callout__mark" aria-hidden="true">!</span>
+      <div>
+        Take <code>algorithms:</code> from the key you resolved
+        (<code>key.algorithm</code>) or from your own configuration, never
+        from the token's header. The header is attacker-controlled until the
+        signature is verified: passing <code>algorithms: [header["alg"]]</code>
+        lets a forged token with <code>"alg": "none"</code> and no signature
+        decode successfully. For a <code>JWT::PQ::HybridKey</code>, use
+        <code>key.hybrid_algorithm</code>. Earlier versions of this page showed
+        the unsafe form; if you copied it, change it. See
+        <a href="https://github.com/marcelopazzo/jwt-pq/security/advisories/GHSA-9w94-vggq-2h3j" rel="noopener" target="_blank">GHSA-9w94-vggq-2h3j</a>.
+      </div>
+    </div>
 
     <p>
       <code>JWKSet.fetch</code> ships with defence-in-depth defaults: HTTPS
