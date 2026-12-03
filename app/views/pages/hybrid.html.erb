@@ -26,8 +26,9 @@
     <p>
       A hybrid signature requires <em>both</em> halves to verify. It is only
       forgeable by an attacker who can break both algorithms — the smaller
-      of two unlikely events. Treat it as transitional: run it while the
-      industry gains confidence in ML-DSA alone. Dropping to pure ML-DSA
+      of two unlikely events. The mode is experimental: hybrid tokens verify
+      only with jwt-pq, and the format will change to follow the IETF draft
+      described below. Dropping to pure ML-DSA
       later is a single-field change in the JWT header.
     </p>
 
@@ -99,8 +100,10 @@ header["pq_alg"]  # =&gt; "ML-DSA-65"</code></pre>
         (<a href="https://datatracker.ietf.org/doc/draft-ietf-jose-pq-composite-sigs/" rel="noopener" target="_blank"><code>draft-ietf-jose-pq-composite-sigs</code></a>)
         and uses different <code>alg</code> names and a different
         construction, so jwt-pq's hybrid mode will change to follow it. If you
-        need interoperability today, use plain <code>ML-DSA-*</code>, which
-        conforms to <a href="https://datatracker.ietf.org/doc/rfc9964/" rel="noopener" target="_blank">RFC&nbsp;9964</a>.
+        need interoperability today, use plain <code>ML-DSA-*</code>: its
+        signatures and public JWKs conform to
+        <a href="https://datatracker.ietf.org/doc/rfc9964/" rel="noopener" target="_blank">RFC&nbsp;9964</a>
+        (private-key serialization does not yet).
         See
         <a href="https://github.com/marcelopazzo/jwt-pq/blob/main/SPEC.md" rel="noopener" target="_blank">SPEC.md</a>
         for the tracked-specs table and the compatibility policy.
