@@ -9,7 +9,9 @@ live JWT debugger that verifies post-quantum tokens against the real
 
 ## Running locally
 
-1. Install liboqs: `brew install liboqs`
+1. Install CMake and a C compiler (on macOS: `brew install cmake`).
+   `bundle install` builds the liboqs that jwt-pq bundles; the app uses
+   that default backend, so leave `JWT_PQ_BACKEND` unset.
 2. `bundle install`
 3. `bin/rails db:prepare`
 4. `bin/dev`

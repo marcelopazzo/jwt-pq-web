@@ -34,4 +34,58 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     assert_match "jwk_thumbprint_uri", response.body
     assert_match "stale_if_error", response.body
   end
+
+  test "install snippets pin jwt-pq 0.8" do
+    %w[/quickstart /hybrid].each do |path|
+      get path
+      assert_match 'gem "jwt-pq", "~&gt; 0.8"', response.body, path
+    end
+  end
+
+  test "footer names the jwt-pq version the site runs" do
+    get "/"
+    assert_match "jwt-pq #{JWT::PQ::VERSION}", response.body
+  end
+
+  test "GET /quickstart documents backends, seeds, private-key formats and ruby-jwt JWKs" do
+    get "/quickstart"
+    assert_match "JWT_PQ_BACKEND=openssl bundle install", response.body
+    assert_match "JWT::PQ.backend", response.body
+    assert_match "CMake &ge; 3.15 to build the bundled liboqs", response.body
+    assert_no_match "CMake &ge; 3.15 and a C compiler", response.body
+    assert_match "JWT::PQ::Key.from_seed(:ml_dsa_65, seed)", response.body
+    assert_match "JWT::PQ.seed_keygen_available?", response.body
+    assert_match "RFC&nbsp;9881", response.body
+    assert_match "one-time deprecation warning", response.body
+    assert_match "JWT::JWK::Set.new", response.body
+    assert_match "algorithms: %w[RS256 ML-DSA-65], jwks: jwks", response.body
+    assert_match "https://docs.jwt-pq.marcelopazzo.com", response.body
+  end
+
+  test "GET /quickstart pins the algorithm in every JWT.decode that verifies" do
+    get "/quickstart"
+    code = response.body.scan(%r{<pre><code>(.*?)</code></pre>}m).flatten.join("\n")
+    calls = code.scan(/JWT\.decode\((?:[^()]|\([^()]*\))*\)/m)
+    verifying = calls.reject { |call| call.include?(", false)") }
+    assert verifying.size >= 4
+    verifying.each { |call| assert_match "algorithms:", call }
+    assert_no_match(/algorithms: \[header/, code)
+  end
+
+  test "GET /security covers key checks, public-only JWKS import and destroy! per backend" do
+    get "/security"
+    assert_match "KeyMismatchError", response.body
+    assert_match "public_only: true", response.body
+    assert_match(/with the OpenSSL\s+backend/, response.body)
+    assert_match(/overwrites the private key and its seed in\s+place/, response.body)
+  end
+
+  test "GET /algorithms and /hybrid no longer report a private-key divergence" do
+    %w[/algorithms /hybrid].each do |path|
+      get path
+      assert_no_match "does not yet", response.body, path
+    end
+    get "/algorithms"
+    assert_match "75 NIST ACVP", response.body
+  end
 end

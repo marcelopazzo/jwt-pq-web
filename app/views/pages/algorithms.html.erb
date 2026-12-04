@@ -96,13 +96,15 @@
 }</code></pre>
 
     <p>
-      Private JWKs add a <code>priv</code> field in the same base64url shape.
-      Signatures, public keys, public JWKs and thumbprints conform to
-      RFC&nbsp;9964; private-key serialization does not yet. A private JWK's
-      <code>priv</code> holds the expanded private key, where RFC&nbsp;9964
-      requires the 32-byte seed, and private PKCS#8 PEMs also differ from
-      RFC&nbsp;9881. Re-import private keys exported by jwt-pq only with
-      jwt-pq. The <code>kid</code> is the RFC&nbsp;7638 thumbprint over
+      Private JWKs add a <code>priv</code> field holding the 32-byte
+      ML-DSA seed, as RFC&nbsp;9964 requires, and private PKCS#8 PEMs follow
+      <a href="https://www.rfc-editor.org/rfc/rfc9881" rel="noopener" target="_blank">RFC&nbsp;9881</a>.
+      Since 0.8.0, jwt-pq's
+      <a href="https://github.com/marcelopazzo/jwt-pq/blob/main/SPEC.md" rel="noopener" target="_blank">SPEC.md</a>
+      lists no known divergence from either: private keys exported by
+      jwt-pq import into other RFC&nbsp;9964 implementations and into
+      OpenSSL&nbsp;3.5+, and the reverse. <code>pub</code> and
+      <code>priv</code> are strict, unpadded base64url. The <code>kid</code> is the RFC&nbsp;7638 thumbprint over
       <code>{alg, kty, pub}</code> — deterministic, independent of the
       private key, and memoized by <code>Key#jwk_thumbprint</code> so it is
       cheap to reuse. <code>Key#jwk_thumbprint_uri</code> returns the same
@@ -118,7 +120,10 @@
       thread, Intel&nbsp;Core&nbsp;i9-9880H @ 2.30&nbsp;GHz, macOS,
       Ruby&nbsp;3.4.6, liboqs&nbsp;0.15.0. Rerun on your target hardware
       before capacity planning — ML-DSA is ~1-2 orders of magnitude slower
-      than Ed25519.
+      than Ed25519. These figures use liboqs, the default backend; with
+      <code>JWT_PQ_BACKEND=openssl</code>, signing is about 3.5 to 4 times
+      slower and verifying about 1.7 times slower (see the README's
+      <a href="https://github.com/marcelopazzo/jwt-pq#performance-by-backend" rel="noopener" target="_blank">performance by backend</a>).
     </p>
     <table>
       <thead>
@@ -139,8 +144,9 @@
     <h2>Correctness</h2>
     <ul>
       <li><strong>NIST ACVP known-answer tests.</strong> CI runs the full sigVer KAT subset shipped with liboqs against <code>Key#verify</code> for ML-DSA-44/65/87, covering positive and negative cases, on every push.</li>
-      <li><strong>Cross-language interop.</strong> For ML-DSA-44, ML-DSA-65 and ML-DSA-87, a workflow exchanges whole JWTs with the Node.js <code>jose</code> library in both directions, each side verifying with the other's public JWK and computing the same RFC&nbsp;7638 thumbprint, and both rejecting a tampered payload or a key of another parameter set. It also exchanges raw signatures with <code>dilithium-py</code> in both directions and checks that an exported JWK's <code>pub</code> decodes to a working public key. It runs on every push to <code>main</code>, on every pull request and weekly. SPKI PEMs are not yet checked against a second implementation.</li>
-      <li><strong>RFC&nbsp;9964 example keys.</strong> The RFC&nbsp;7638 thumbprints of the three example public keys in RFC&nbsp;9964 Appendix&nbsp;A.1 are checked against the <code>kid</code> values the RFC publishes.</li>
+      <li><strong>Cross-language interop.</strong> For ML-DSA-44, ML-DSA-65 and ML-DSA-87, a workflow exchanges whole JWTs with the Node.js <code>jose</code> library in both directions, each side verifying with the other's public JWK and computing the same RFC&nbsp;7638 thumbprint, and both rejecting a tampered payload or a key of another parameter set. It also exchanges raw signatures with <code>dilithium-py</code> in both directions and checks that an exported JWK's <code>pub</code> decodes to a working public key. Since 0.8.0 it also exchanges private JWKs with <code>jose</code> in both directions, each side deriving the same key from the other's seed and signing with it. It runs on every push to <code>main</code>, on every pull request and weekly. SPKI PEMs are not yet checked against a second implementation.</li>
+      <li><strong>RFC&nbsp;9964 example keys.</strong> The RFC&nbsp;7638 thumbprints of the three example public keys in RFC&nbsp;9964 Appendix&nbsp;A.1 are checked against the <code>kid</code> values the RFC publishes, and the three example keys are derived from their seeds.</li>
+      <li><strong>Seeded key generation.</strong> <code>Key.from_seed</code> is checked against all 75 NIST ACVP <code>ML-DSA-keyGen-FIPS204</code> vectors, and against OpenSSL where Ruby's OpenSSL supports ML-DSA. Each time liboqs loads, jwt-pq runs one known-answer vector per parameter set and does not use seeded generation if it fails.</li>
     </ul>
 
     <p>

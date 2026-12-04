@@ -24,7 +24,8 @@
         <strong>Quantum forgery of signatures.</strong> ML-DSA is designed
         to resist both classical and quantum adversaries at NIST levels
         2, 3, and 5. jwt-pq delegates every cryptographic primitive to
-        liboqs — it does not reimplement crypto.
+        liboqs, or to OpenSSL&nbsp;3.5+ with
+        <code>JWT_PQ_BACKEND=openssl</code> — it does not reimplement crypto.
       </li>
       <li>
         <strong>Algorithm confusion.</strong> Decoding requires an explicit
@@ -36,12 +37,34 @@
         use.
       </li>
       <li>
+        <strong>Imported private keys must hang together.</strong> A private
+        JWK or PEM can carry a seed, an expanded private key and a public key.
+        jwt-pq checks that they belong to one key pair and raises
+        <code>JWT::PQ::KeyMismatchError</code> (a <code>KeyError</code>) when
+        they do not. A seed is expanded and compared in full. An expanded key
+        without a seed, as jwt-pq wrote before 0.8.0, is checked against the
+        public key by its first 32&nbsp;bytes and by a probe signature (on
+        OpenSSL, OpenSSL validates it instead); the probe needs liboqs
+        0.16.0 or later, which the gem bundles. Prefer the seed form, and
+        import private keys only from a source you trust.
+      </li>
+      <li>
         <strong>Key-material lifetime.</strong>
-        <code>Key#destroy!</code> zeroes the secret buffer in both Ruby
-        and FFI memory. A GC finalizer wipes FFI buffers as a safety net
-        if a key is garbage-collected without an explicit
-        <code>destroy!</code>. For hybrid keys, <code>destroy!</code>
-        also wipes the Ed25519 keypair.
+        <code>Key#destroy!</code> overwrites the private key and its seed in
+        place; since 0.8.0 it no longer leaves the old bytes in freed memory.
+        A finalizer clears the native buffer and the seed if a key is
+        garbage-collected without <code>destroy!</code>, so call it. For
+        hybrid keys, <code>destroy!</code> also wipes the Ed25519 seed and
+        keypair. On liboqs the key is zeroed at once; with the OpenSSL
+        backend, <code>destroy!</code> drops jwt-pq's reference and OpenSSL
+        clears its copy when that object is garbage-collected. Wiping is best
+        effort in Ruby: it cannot reach copies your application holds (a JWK
+        hash, a PEM string, the value <code>Key#seed</code> returned), frozen
+        strings, or memory written to swap or a core dump. Keys cannot be
+        copied with <code>dup</code> or <code>clone</code>, which raise
+        <code>TypeError</code>, so a copy cannot share or wipe the original's
+        buffers. The full list is in
+        <a href="https://github.com/marcelopazzo/jwt-pq/blob/main/SECURITY.md" rel="noopener" target="_blank">SECURITY.md</a>.
       </li>
       <li>
         <strong>Thread safety for signing.</strong> Every
@@ -71,7 +94,18 @@
         <code>KeyError</code> for malformed JWKS), including connection
         resets, DNS failures and malformed or corrupt HTTP responses. The
         cache is kept per URL and <code>strict</code> setting, and a URL with
-        no host is rejected.
+        no host is rejected. Members are imported as public keys only: a
+        <code>priv</code> in the document is ignored, so a remote party's
+        private key is never imported, checked or signed with
+        (<code>JWKSet.import</code> does the same with
+        <code>public_only: true</code>).
+      </li>
+      <li>
+        <strong>Strict key encoding.</strong> JWK <code>pub</code> and
+        <code>priv</code> must be unpadded base64url (RFC&nbsp;7515
+        &sect;2). Padding, the standard <code>+</code> / <code>/</code>
+        alphabet and embedded whitespace raise <code>KeyError</code>
+        instead of being decoded leniently.
       </li>
     </ul>
 
@@ -114,6 +148,8 @@
     <h2>Operational guidance</h2>
     <ul>
       <li>Call <code>Key#destroy!</code> when a key is no longer needed — especially in long-running processes where the buffer would otherwise sit in memory indefinitely.</li>
+      <li>Store a seed with the same care as a private key, and never use the same 32&nbsp;bytes as the seed of two keys.</li>
+      <li>Build a <code>JWT::JWK::Set</code> only from keys you trust: it imports whatever a document contains, <code>priv</code> included. For a remote JWKS, use <code>JWKSet.fetch</code>.</li>
       <li>Use <code>JWKSet.fetch</code> rather than hand-rolled HTTP for remote JWKS. The defaults are deliberately conservative; raise the limits only after you understand them. If you opt in to <code>stale_if_error:</code>, keep the window short: a key the issuer removed stays trusted until it ends.</li>
       <li>After your PQ migration is complete, pass <code>strict: true</code> to <code>JWKSet.import</code> / <code>JWKSet.fetch</code> so unexpected non-AKP keys in a JWKS raise instead of being silently skipped.</li>
       <li>Publish <code>kid</code> on every token (<code>JWT.encode(payload, key, alg, { kid: key.jwk_thumbprint })</code>) so verifiers can select the right key during rotation.</li>

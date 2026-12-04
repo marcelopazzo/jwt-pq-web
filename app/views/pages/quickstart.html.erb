@@ -11,7 +11,9 @@
     <p class="docs-hero__lede">
       jwt-pq installs like any Ruby gem. liboqs (the C library underneath
       ML-DSA) is bundled — it compiles from source the first time you run
-      <code class="code-inline">bundle install</code> (~30 seconds).
+      <code class="code-inline">bundle install</code> (~30 seconds). Where
+      that is not an option, jwt-pq can use the ML-DSA in OpenSSL&nbsp;3.5+
+      instead.
     </p>
   </header>
 
@@ -19,11 +21,12 @@
     <h2>Requirements</h2>
     <ul>
       <li>Ruby &ge; 3.2 — CI covers 3.2, 3.3, 3.4, and 4.0 on Linux and macOS.</li>
-      <li>CMake &ge; 3.15 and a C compiler (gcc or clang) — only needed at install time.</li>
+      <li>A C compiler (gcc or clang) — only needed at install time.</li>
+      <li>CMake &ge; 3.15 to build the bundled liboqs — only at install time, and not at all with <code class="code-inline">JWT_PQ_BACKEND=openssl</code> (see <a href="#backends">Backends</a>).</li>
     </ul>
 
     <h2>Install the gem</h2>
-<pre><code>gem "jwt-pq", "~&gt; 0.6"
+<pre><code>gem "jwt-pq", "~&gt; 0.8"
 
 # Optional — only if you want the hybrid algorithms
 gem "jwt-eddsa"</code></pre>
@@ -47,6 +50,38 @@ export OQS_LIB=/opt/homebrew/lib/liboqs.dylib
 # Linux
 export OQS_LIB=/usr/local/lib/liboqs.so</code></pre>
 
+    <h2 id="backends">Backends</h2>
+    <p>
+      ML-DSA runs on one of two backends. <strong>liboqs is the default and
+      the recommended one</strong>: it needs nothing beyond the install
+      above, and it signs and verifies faster. If you cannot install CMake
+      and Ruby links OpenSSL&nbsp;3.5 or later, set
+      <code class="code-inline">JWT_PQ_BACKEND=openssl</code> both for the
+      install, which then skips the liboqs build, and at runtime:
+    </p>
+<pre><code>JWT_PQ_BACKEND=openssl bundle install
+JWT_PQ_BACKEND=openssl bundle exec ruby app.rb</code></pre>
+    <p>
+      The OpenSSL backend also needs the <code>openssl</code> gem 4.0 or
+      later. Ruby&nbsp;4.0 ships it; on Ruby&nbsp;3.2 to 3.4, add
+      <code class="code-inline">gem "openssl", "&gt;= 4.0"</code> to your
+      Gemfile. Keys, signatures, PEMs and JWKs are the same on both backends.
+      jwt-pq never switches backend on its own, and
+      <code class="code-inline">JWT::PQ.backend</code> reports the one in use:
+    </p>
+<pre><code>JWT::PQ.backend  # =&gt; :liboqs, or :openssl with JWT_PQ_BACKEND=openssl</code></pre>
+    <p>
+      The backend is loaded at the first ML-DSA operation, not when the gem
+      is required, so a missing backend raises
+      <code class="code-inline">JWT::PQ::BackendError</code>
+      (<code class="code-inline">LiboqsError</code> on liboqs) there. If your
+      app should refuse to start without it, call
+      <code class="code-inline">JWT::PQ.backend</code> at boot or in your
+      health check. The README's
+      <a href="https://github.com/marcelopazzo/jwt-pq#backends" rel="noopener" target="_blank">Backends</a>
+      section has the full comparison.
+    </p>
+
     <h2>Sign and verify</h2>
 <pre><code>require "jwt/pq"
 
@@ -68,6 +103,33 @@ pub = JWT::PQ::Key.from_public_key("ML-DSA-65", public_key_bytes)
 
 JWT.decode(token, pub, true, algorithms: ["ML-DSA-65"])</code></pre>
 
+    <h2>Keys from a seed</h2>
+    <p>
+      Every ML-DSA key pair derives from a 32-byte seed (FIPS&nbsp;204
+      <em>&xi;</em>), and the same seed always gives the same key pair, so
+      the seed is the most compact way to store a private key:
+    </p>
+<pre><code>key  = JWT::PQ::Key.generate(:ml_dsa_65)
+seed = key.seed                           # 32 bytes; store it like a private key
+
+restored = JWT::PQ::Key.from_seed(:ml_dsa_65, seed)
+restored.public_key == key.public_key     # =&gt; true
+
+JWT::PQ.seed_keygen_available?            # =&gt; true with the bundled liboqs</code></pre>
+    <p>
+      <code class="code-inline">Key#seed</code> is <code>nil</code> for a key
+      built from an expanded private key only, such as one loaded from a
+      file jwt-pq wrote before 0.8.0. A system or
+      <code class="code-inline">OQS_LIB</code> liboqs may not support seeded
+      key generation; <code class="code-inline">JWT::PQ.seed_keygen_available?</code>
+      tells, and without it <code class="code-inline">Key.from_seed</code>
+      raises. Do not reuse one seed for two keys. Keys cannot be copied with
+      <code class="code-inline">dup</code> or <code class="code-inline">clone</code>
+      (both raise <code>TypeError</code>, since a copy would share the
+      original's secret buffers); build an independent key from the seed
+      instead.
+    </p>
+
     <h2>Export and distribute the public key</h2>
 <pre><code># JWK
 jwk = JWT::PQ::JWK.new(key).export
@@ -75,11 +137,36 @@ jwk = JWT::PQ::JWK.new(key).export
 
 # PEM
 spki  = key.to_pem           # SPKI (public)
-pkcs8 = key.private_to_pem   # PKCS#8 (private) — keep this offline
+pkcs8 = key.private_to_pem   # PKCS#8, RFC 9881 seed form (private) — keep this offline
 
 # Reimport
 pub_key  = JWT::PQ::Key.from_pem(spki)
 full_key = JWT::PQ::Key.from_pem_pair(public_pem: spki, private_pem: pkcs8)</code></pre>
+
+    <p>
+      Private keys use the standard formats.
+      <code class="code-inline">JWT::PQ::JWK.new(key).export(include_private: true)</code>
+      writes the 32-byte seed as <code>priv</code>
+      (<a href="https://datatracker.ietf.org/doc/rfc9964/" rel="noopener" target="_blank">RFC&nbsp;9964</a>),
+      and <code class="code-inline">private_to_pem</code> writes an
+      <a href="https://www.rfc-editor.org/rfc/rfc9881" rel="noopener" target="_blank">RFC&nbsp;9881</a>
+      PKCS#8 PEM that OpenSSL&nbsp;3.5+ reads, just as jwt-pq reads the PEMs
+      OpenSSL writes. A seed PEM loads on its own with
+      <code class="code-inline">Key.from_pem</code>;
+      <code class="code-inline">from_pem_pair</code> still works and checks
+      the private key against the public one. On import, the seed, expanded
+      key and public key must all belong together.
+    </p>
+    <p>
+      Upgrading from 0.7 or earlier: private JWKs and PEMs written by those
+      versions still load, with a one-time deprecation warning, but give a
+      key without a seed, which cannot be exported as a private JWK.
+      Re-export them with <code class="code-inline">private_to_pem</code>
+      or rotate to a new key. jwt-pq 0.7 and earlier cannot read the new
+      formats. JWK <code>pub</code> and <code>priv</code> must now be
+      unpadded base64url: padding, <code>+</code>, <code>/</code> or
+      whitespace raise <code class="code-inline">JWT::PQ::KeyError</code>.
+    </p>
 
     <p>
       The <code>kid</code> is the RFC&nbsp;7638 thumbprint. Where a URI is
@@ -100,12 +187,39 @@ key.jwk_thumbprint_uri  # =&gt; "urn:ietf:params:oauth:jwk-thumbprint:sha-256:Su
 <pre><code>jwks = JWT::PQ::JWKSet.new([key_current, key_next])
 File.write("public/.well-known/jwks.json", jwks.to_json)</code></pre>
 
+    <p>
+      ML-DSA keys also work through ruby-jwt's own JWK API, which helps when
+      the same set carries classical keys during a migration.
+      <code class="code-inline">require "jwt/pq"</code> registers the
+      <code>AKP</code> key type, so <code class="code-inline">JWT::JWK.new</code>,
+      <code class="code-inline">JWT::JWK.import</code> and
+      <code class="code-inline">JWT::JWK::Set</code> accept ML-DSA keys next
+      to RSA, EC and OKP ones. The default <code>kid</code> is the same
+      RFC&nbsp;7638 thumbprint:
+    </p>
+<pre><code>jwks = JWT::JWK::Set.new([JWT::JWK.new(key_current), JWT::JWK.new(rsa_key)])
+File.write("public/.well-known/jwks.json", JSON.generate(jwks.export))</code></pre>
+
     <h2>Consume a remote JWKS</h2>
 <pre><code>jwks = JWT::PQ::JWKSet.fetch("https://issuer.example/.well-known/jwks.json")
 
 _payload, header = JWT.decode(token, nil, false)  # peek, unverified
 key = jwks[header["kid"]] or raise "unknown kid"
 payload, = JWT.decode(token, key, true, algorithms: [key.algorithm])</code></pre>
+
+    <p>
+      For a set you already hold, such as your own keys mid-migration,
+      ruby-jwt can pick the key by <code>kid</code> itself. Pin the allowed
+      algorithms from your configuration:
+    </p>
+<pre><code>jwks = JWT::JWK::Set.new([JWT::JWK.new(ml_dsa_key), JWT::JWK.new(rsa_key)])
+payload, = JWT.decode(token, nil, true, algorithms: %w[RS256 ML-DSA-65], jwks: jwks)</code></pre>
+    <p>
+      For a remote set, keep using <code class="code-inline">JWKSet.fetch</code>:
+      it imports every member as a public key and ignores any
+      <code>priv</code>, where <code class="code-inline">JWT::JWK::Set</code>
+      imports what the document contains.
+    </p>
 
     <div class="callout callout--warn">
       <span class="callout__mark" aria-hidden="true">!</span>
@@ -172,6 +286,7 @@ payload, = JWT.decode(token, key, true, algorithms: [key.algorithm])</code></pre
 
     <h2>Next</h2>
     <ul>
+      <li><a href="https://github.com/marcelopazzo/jwt-pq#readme" rel="noopener" target="_blank">README</a> and the <a href="https://docs.jwt-pq.marcelopazzo.com" rel="noopener" target="_blank">API reference</a> — every option, error and edge case this page leaves out.</li>
       <li><%= link_to "Algorithms", algorithms_path %> — ML-DSA-44 / 65 / 87: sizes, NIST levels, which to pick.</li>
       <li><%= link_to "Hybrid", hybrid_path %> — when EdDSA&nbsp;+&nbsp;ML-DSA beats ML-DSA alone.</li>
       <li><%= link_to "Security", security_path %> — what the gem guarantees and what it deliberately leaves to your app.</li>
