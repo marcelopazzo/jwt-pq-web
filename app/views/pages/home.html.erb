@@ -17,7 +17,8 @@
         EdDSA&nbsp;+&nbsp;ML-DSA signatures to the
         <a href="https://github.com/jwt/ruby-jwt" rel="noopener">ruby-jwt</a>
         ecosystem. Drop-in with <code class="code-inline">JWT.encode</code>
-        and <code class="code-inline">JWT.decode</code>, JWK import/export,
+        and <code class="code-inline">JWT.decode</code>, ML-DSA keys in
+        ruby-jwt's own JWK API, RFC&nbsp;9964 JWKs and RFC&nbsp;9881 PEMs,
         RFC&nbsp;7638 thumbprints, and a streaming-safe remote JWKS loader.
       </p>
       <div class="hero__cta reveal reveal-4">
@@ -36,7 +37,7 @@
     <aside class="hero__facts reveal reveal-5" aria-label="At a glance">
       <div class="fact">
         <span class="fact__key">Backend</span>
-        <span class="fact__val">liboqs &middot; FFI</span>
+        <span class="fact__val">liboqs (default) &middot; OpenSSL&nbsp;3.5+</span>
       </div>
       <div class="fact">
         <span class="fact__key">Algorithms</span>
@@ -129,8 +130,10 @@ header["alg"]  # =&gt; "ML-DSA-65"</code></pre>
         <h3 class="feature__title">JWK &amp; PEM, both ways</h3>
         <p class="feature__body">
           JWK export/import (<code class="code-inline">kty: "AKP"</code>) with
-          RFC&nbsp;7638 thumbprints as <code class="code-inline">kid</code>.
-          PEM via SPKI (public) and PKCS#8 (private).
+          RFC&nbsp;7638 thumbprints as <code class="code-inline">kid</code>,
+          also through ruby-jwt's <code class="code-inline">JWT::JWK</code>.
+          Private keys as RFC&nbsp;9964 seeds and RFC&nbsp;9881 PEMs that
+          OpenSSL&nbsp;3.5+ reads and writes.
         </p>
         <%= link_to quickstart_path, class: "feature__link" do %>
           Serialize a key <span aria-hidden="true">→</span>
@@ -156,8 +159,9 @@ header["alg"]  # =&gt; "ML-DSA-65"</code></pre>
         <h3 class="feature__title">KAT-verified</h3>
         <p class="feature__body">
           CI runs the full NIST ACVP sigVer known-answer tests against
-          <code class="code-inline">Key#verify</code> for all three parameter
-          sets, every push — plus cross-interop with the Node.js
+          <code class="code-inline">Key#verify</code> and all 75 keyGen
+          vectors against <code class="code-inline">Key.from_seed</code>, for
+          all three parameter sets, every push — plus cross-interop with the Node.js
           <code class="code-inline">jose</code> library and
           <code class="code-inline">dilithium-py</code>.
         </p>
@@ -171,9 +175,9 @@ header["alg"]  # =&gt; "ML-DSA-65"</code></pre>
         <h3 class="feature__title">Thread-safe, zeroing keys</h3>
         <p class="feature__body">
           Per-instance mutex serializes sign/verify/destroy.
-          <code class="code-inline">Key#destroy!</code> zeroes the secret
-          buffer in Ruby and in FFI memory; a GC finalizer wipes buffers as
-          a safety net.
+          <code class="code-inline">Key#destroy!</code> overwrites the
+          private key and its seed in place; a GC finalizer wipes the native
+          buffer as a safety net.
         </p>
         <%= link_to security_path, class: "feature__link" do %>
           Security model <span aria-hidden="true">→</span>

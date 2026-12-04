@@ -34,7 +34,7 @@
 
     <h2>Installation</h2>
 <pre><code># Gemfile
-gem "jwt-pq"
+gem "jwt-pq", "~&gt; 0.8"
 gem "jwt-eddsa"   # required for hybrid mode
 
 require "jwt/pq"  # registers EdDSA+ML-DSA-{44,65,87}</code></pre>
@@ -48,7 +48,15 @@ payload, header = JWT.decode(
   token, hybrid_key, true, algorithms: ["EdDSA+ML-DSA-65"]
 )
 header["alg"]     # =&gt; "EdDSA+ML-DSA-65"
-header["pq_alg"]  # =&gt; "ML-DSA-65"</code></pre>
+header["pq_alg"]  # =&gt; "ML-DSA-65"
+
+hybrid_key.destroy!  # wipes the ML-DSA key and the Ed25519 seed and keypair</code></pre>
+    <p>
+      As with <code>JWT::PQ::Key</code>, a <code>HybridKey</code> cannot be
+      copied: <code>dup</code> and <code>clone</code> raise
+      <code>TypeError</code>, because a copy would share the original's
+      secret buffers.
+    </p>
 
     <h2>Wire format</h2>
     <p>
@@ -141,8 +149,8 @@ header["pq_alg"]  # =&gt; "ML-DSA-65"</code></pre>
         will be deprecated, with existing tokens still verifying during the
         deprecation. If you need interoperability today, use plain <code>ML-DSA-*</code>: its
         signatures and public JWKs conform to
-        <a href="https://datatracker.ietf.org/doc/rfc9964/" rel="noopener" target="_blank">RFC&nbsp;9964</a>
-        (private-key serialization does not yet).
+        <a href="https://datatracker.ietf.org/doc/rfc9964/" rel="noopener" target="_blank">RFC&nbsp;9964</a>,
+        and since 0.8.0 so do its private JWKs.
         See
         <a href="https://github.com/marcelopazzo/jwt-pq/blob/main/SPEC.md" rel="noopener" target="_blank">SPEC.md</a>
         for the tracked-specs table and the compatibility policy.
