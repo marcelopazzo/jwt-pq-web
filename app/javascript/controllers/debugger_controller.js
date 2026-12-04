@@ -3,7 +3,7 @@ import { Controller } from "@hotwired/stimulus"
 export default class extends Controller {
   static targets = [
     "token", "pubkey",
-    "header", "payload",
+    "header", "payload", "keyInfo",
     "status", "statusMessage", "statusMeta",
     "tokenCount", "pubkeyCount",
     "algChip", "submit"
@@ -84,6 +84,9 @@ export default class extends Controller {
     if (data.valid) {
       this.headerTarget.textContent  = JSON.stringify(data.header,  null, 2)
       this.payloadTarget.textContent = JSON.stringify(data.payload, null, 2)
+      if (this.hasKeyInfoTarget) {
+        this.keyInfoTarget.textContent = JSON.stringify(data.key, null, 2)
+      }
       this.#showAlgChip(data.algorithm)
       this.#setState("ok", `Signature valid — ${data.algorithm}`, meta)
     } else {
@@ -96,6 +99,9 @@ export default class extends Controller {
   #resetOutputs() {
     this.headerTarget.textContent  = "{\n  /* header will appear here after verify */\n}"
     this.payloadTarget.textContent = "{\n  /* payload claims will appear here */\n}"
+    if (this.hasKeyInfoTarget) {
+      this.keyInfoTarget.textContent = "{\n  /* key thumbprint will appear here */\n}"
+    }
     this.#hideAlgChip()
   }
 
