@@ -30,7 +30,11 @@ class Verifier
         valid: true,
         header: header,
         payload: decoded_payload,
-        algorithm: header["alg"]
+        algorithm: header["alg"],
+        key: {
+          thumbprint: key.jwk_thumbprint,
+          thumbprint_uri: key.jwk_thumbprint_uri
+        }
       }
     )
   rescue JSON::ParserError
@@ -43,6 +47,8 @@ class Verifier
     fail_with("signature_mismatch", :ok)
   rescue JWT::DecodeError => e
     fail_with("malformed_token", :unprocessable_entity, e.class.name)
+  ensure
+    key&.destroy!
   end
 
   private

@@ -14,5 +14,6 @@ class DebuggerTest < ApplicationSystemTestCase
 
     assert_selector "[data-debugger-target='statusMessage']", text: /Signature valid/i, wait: 15
     assert_selector "[data-debugger-target='header']", text: "ML-DSA-65"
+    assert_selector "[data-debugger-target='keyInfo']", text: "urn:ietf:params:oauth:jwk-thumbprint:sha-256:"
   end
 end

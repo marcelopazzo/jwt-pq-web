@@ -16,6 +16,20 @@ class VerifierTest < ActiveSupport::TestCase
     assert_equal "ML-DSA-65", result.body[:algorithm]
   end
 
+  test "reports the key's RFC 7638 thumbprint and RFC 9278 thumbprint URI" do
+    fixture = jwt_pq_fixture(:ml_dsa_65)
+    result = Verifier.new(
+      token: fixture[:token],
+      pubkey: JSON.generate(fixture[:jwk]),
+      allowed_algs: ALLOWED
+    ).call
+
+    thumbprint = fixture[:jwk][:kid]
+    assert_equal thumbprint, result.body.dig(:key, :thumbprint)
+    assert_equal "urn:ietf:params:oauth:jwk-thumbprint:sha-256:#{thumbprint}",
+      result.body.dig(:key, :thumbprint_uri)
+  end
+
   test "returns signature_mismatch for tampered token" do
     fixture = jwt_pq_fixture(:ml_dsa_65)
     parts = fixture[:token].split(".")
