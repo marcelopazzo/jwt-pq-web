@@ -18,6 +18,11 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "GET /debugger says a pasted priv is not used" do
+    get "/debugger"
+    assert_match(/is dropped\s+before import/, response.body)
+  end
+
   test "GET /hybrid warns against reusing the component keys" do
     get "/hybrid"
     assert_match "Do not reuse the component keys", response.body

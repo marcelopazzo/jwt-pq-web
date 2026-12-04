@@ -34,7 +34,8 @@ bundle exec brakeman --no-pager
   its public JWK (for the debugger "Load sample" buttons)
 - `GET /.well-known/jwks.json` — stable public JWKS (ML-DSA-65) for
   integration testing
-- `GET /up` — Rails health check
+- `GET /up` — health check; loads jwt-pq's ML-DSA backend and returns 503
+  if it cannot
 
 ## JWKS rotation
 
