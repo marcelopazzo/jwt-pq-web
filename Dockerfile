@@ -18,10 +18,11 @@ ENV RAILS_ENV="production" \
 
 FROM base AS build
 
-# jwt-pq compiles liboqs 0.16.0 from source during native-extension install,
-# so the build stage needs cmake + a C toolchain. Debian bookworm-slim ships
-# cmake via apt; pinning to what is in bookworm avoids tracking a separate
-# LIBOQS_VERSION here (the gem controls that).
+# jwt-pq compiles its bundled liboqs 0.16.0 from source during native-extension
+# install, so the build stage needs cmake + a C toolchain. ruby:4.0.10-slim is
+# Debian 13 (trixie), which ships cmake via apt; the gem pins the liboqs
+# version, so it is not tracked here. The image's OpenSSL is 3.5, which has
+# ML-DSA, but the app keeps the default liboqs backend (JWT_PQ_BACKEND unset).
 RUN apt-get update -qq && \
     apt-get install --no-install-recommends -y \
       build-essential git libyaml-dev pkg-config \

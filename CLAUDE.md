@@ -44,12 +44,12 @@ bin/rails jwks:rotate           # Rotate the long-lived JWKS key pair
 - Solid Queue / Solid Cache / Solid Cable (no Redis)
 - Puma behind Thruster
 - Kamal 2 for deploy
-- `jwt-pq ~> 0.7` (the whole reason this app exists)
+- `jwt-pq ~> 0.8` (the whole reason this app exists)
 - `ed25519 ~> 1.4` (reserved for hybrid samples once the gem exposes a canonical hybrid JWK export)
 
 ## System dependency
 
-liboqs must be installed. On macOS: `brew install liboqs`. The production Docker image builds liboqs from source pinned to the same version the gem uses.
+jwt-pq builds its bundled liboqs during `bundle install`, so CMake and a C compiler must be installed (the production Docker image installs both via apt). The app uses the default liboqs backend; do not set `JWT_PQ_BACKEND`. Since jwt-pq 0.8.0 liboqs is loaded at the first ML-DSA operation, not at boot, so `/up` loads it explicitly and returns 503 when it is unavailable.
 
 ## Deploy
 
