@@ -43,4 +43,18 @@ class JwksKeyStoreTest < ActiveSupport::TestCase
     new_kid = JwksKeyStore.public_jwk[:kid]
     refute_equal old_kid, new_kid
   end
+
+  test "writes the private JWK in the RFC 9964 seed form matching the public JWK" do
+    public_jwk = JwksKeyStore.public_jwk
+    private_jwk = JSON.parse(File.read(File.join(@storage_dir, "jwks_private.json")), symbolize_names: true)
+
+    assert_equal 32, Base64.urlsafe_decode64(private_jwk[:priv]).bytesize
+    assert_equal public_jwk[:pub], private_jwk[:pub]
+
+    key = JWT::PQ::JWK.import(private_jwk)
+    assert key.private?
+    assert_equal public_jwk[:kid], key.jwk_thumbprint
+  ensure
+    key&.destroy!
+  end
 end
