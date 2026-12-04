@@ -80,8 +80,11 @@ header["pq_alg"]  # =&gt; "ML-DSA-65"</code></pre>
       Because both halves sign the same input, each half is also a valid
       signature under its own component key. A token cut down to one half
       is still rejected: jwt-pq requires both halves, and a plain
-      <code>EdDSA</code> or <code>ML-DSA-*</code> verifier rejects it because
-      the signed header still says <code>EdDSA+ML-DSA-*</code>. The risk is
+      <code>EdDSA</code> or <code>ML-DSA-*</code> verifier that pins its
+      allowed algorithms rejects it because the signed header still says
+      <code>EdDSA+ML-DSA-*</code>. It would pass only a verifier that ignores
+      <code>alg</code>, or one that accepts the hybrid <code>alg</code> but
+      checks only one half. The risk is
       in trusting a component key by itself: a verifier that accepts plain
       tokens under the Ed25519 or ML-DSA key of a <code>HybridKey</code>
       accepts anything forged by breaking that one algorithm.
