@@ -45,6 +45,19 @@ class VerifyControllerTest < ActionDispatch::IntegrationTest
     assert_equal "invalid_jwk_json", body["error"]
   end
 
+  test "padded base64url in the JWK returns 422 invalid_jwk" do
+    fixture = jwt_pq_fixture(:ml_dsa_44)
+    jwk = jwt_pq_public_jwk(:ml_dsa_44)
+    jwk[:pub] = Base64.urlsafe_encode64(Base64.urlsafe_decode64(jwk[:pub]))
+
+    post verify_url, params: { token: fixture[:token], pubkey: JSON.generate(jwk) }, as: :json
+
+    assert_response :unprocessable_entity
+    body = JSON.parse(response.body)
+    assert_equal "invalid_jwk", body["error"]
+    assert_match(/unpadded URL-safe base64/, body["detail"])
+  end
+
   test "disallowed algorithm returns 422" do
     # Sign with HS256 so the header alg is outside the allowlist.
     hs_token = JWT.encode({ sub: "x" }, "secret", "HS256")

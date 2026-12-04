@@ -18,5 +18,17 @@ module ActiveSupport
       fixture = jwt_pq_fixture(alg_sym)
       fixture[:jwk].except(:priv)
     end
+
+    # Simulates a host where jwt-pq cannot load its ML-DSA backend (since
+    # 0.8.0 that surfaces at the first ML-DSA operation as a BackendError).
+    def with_ml_dsa_backend_unavailable
+      backend = JWT::PQ::Backend.singleton_class
+      backend.alias_method :__test_original_current, :current
+      backend.define_method(:current) { raise JWT::PQ::LiboqsError, "liboqs not found" }
+      yield
+    ensure
+      backend.alias_method :current, :__test_original_current
+      backend.remove_method :__test_original_current
+    end
   end
 end

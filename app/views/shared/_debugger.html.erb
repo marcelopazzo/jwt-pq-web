@@ -19,7 +19,10 @@
         <code class="code-inline">alg: EdDSA+ML-DSA-*</code> token plus its
         public JWK. Rails hands both to <code class="code-inline">JWT::PQ::JWK.import</code>
         and <code class="code-inline">JWT.decode</code>, then renders whatever
-        the gem returns. No JavaScript crypto. No mock.
+        the gem returns. No JavaScript crypto. No mock. Only the public key
+        is used: a <code class="code-inline">priv</code> member is dropped
+        before import, and <code class="code-inline">pub</code> must be
+        unpadded base64url.
       </p>
     </div>
 

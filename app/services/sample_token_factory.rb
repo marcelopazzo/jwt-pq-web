@@ -3,7 +3,8 @@
 # debugger and see a successful verification.
 #
 # Hybrid samples are intentionally deferred until jwt-pq ships a canonical
-# hybrid JWK export format.
+# hybrid JWK export format. As of jwt-pq 0.8.0 it has none: JWK export
+# covers ML-DSA keys only.
 class SampleTokenFactory
   HYBRID_PREFIX = "hybrid_"
 
