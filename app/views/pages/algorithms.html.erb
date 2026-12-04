@@ -60,6 +60,18 @@
       <code>large_client_header_buffers</code> and CDN header limits
       <em>before</em> rollout, especially for ML-DSA-87.
     </p>
+    <p>
+      Measured with jwt-pq for a 118-byte claims set, whole tokens come to
+      3,482&nbsp;bytes (ML-DSA-44), 4,667&nbsp;bytes (ML-DSA-65) and
+      6,425&nbsp;bytes (ML-DSA-87); a hybrid token adds about 120&nbsp;bytes.
+      ML-DSA-65 and ML-DSA-87 tokens do not fit in a browser cookie (about
+      4,096&nbsp;bytes), and on an 8,192-byte header line an ML-DSA-87 token
+      leaves only about 1,700&nbsp;bytes of headroom, roughly 1,300&nbsp;bytes
+      of extra claims. Do not put ML-DSA tokens in query strings. The jwt-pq
+      README's
+      <a href="https://github.com/marcelopazzo/jwt-pq#token-size" rel="noopener" target="_blank">Token size</a>
+      section has the full table.
+    </p>
 
     <h2>Which one?</h2>
     <ul>
@@ -93,7 +105,11 @@
       jwt-pq. The <code>kid</code> is the RFC&nbsp;7638 thumbprint over
       <code>{alg, kty, pub}</code> — deterministic, independent of the
       private key, and memoized by <code>Key#jwk_thumbprint</code> so it is
-      cheap to reuse.
+      cheap to reuse. <code>Key#jwk_thumbprint_uri</code> returns the same
+      thumbprint as an
+      <a href="https://www.rfc-editor.org/rfc/rfc9278" rel="noopener" target="_blank">RFC&nbsp;9278</a>
+      URI (<code>urn:ietf:params:oauth:jwk-thumbprint:sha-256:…</code>); the
+      exported <code>kid</code> stays the bare thumbprint.
     </p>
 
     <h2>Performance</h2>
@@ -123,7 +139,8 @@
     <h2>Correctness</h2>
     <ul>
       <li><strong>NIST ACVP known-answer tests.</strong> CI runs the full sigVer KAT subset shipped with liboqs against <code>Key#verify</code> for ML-DSA-44/65/87, covering positive and negative cases, on every push.</li>
-      <li><strong>Cross-language interop.</strong> A workflow signs with jwt-pq and verifies with <code>dilithium-py</code> (and vice versa) for ML-DSA-65, and checks that an exported JWK's <code>pub</code> decodes to a working public key. It runs on every push and weekly.</li>
+      <li><strong>Cross-language interop.</strong> For ML-DSA-44, ML-DSA-65 and ML-DSA-87, a workflow exchanges whole JWTs with the Node.js <code>jose</code> library in both directions, each side verifying with the other's public JWK and computing the same RFC&nbsp;7638 thumbprint, and both rejecting a tampered payload or a key of another parameter set. It also exchanges raw signatures with <code>dilithium-py</code> in both directions and checks that an exported JWK's <code>pub</code> decodes to a working public key. It runs on every push to <code>main</code>, on every pull request and weekly. SPKI PEMs are not yet checked against a second implementation.</li>
+      <li><strong>RFC&nbsp;9964 example keys.</strong> The RFC&nbsp;7638 thumbprints of the three example public keys in RFC&nbsp;9964 Appendix&nbsp;A.1 are checked against the <code>kid</code> values the RFC publishes.</li>
     </ul>
 
     <p>
