@@ -81,6 +81,16 @@ pkcs8 = key.private_to_pem   # PKCS#8 (private) — keep this offline
 pub_key  = JWT::PQ::Key.from_pem(spki)
 full_key = JWT::PQ::Key.from_pem_pair(public_pem: spki, private_pem: pkcs8)</code></pre>
 
+    <p>
+      The <code>kid</code> is the RFC&nbsp;7638 thumbprint. Where a URI is
+      expected, such as the <code>sub</code> or <code>iss</code> of a
+      self-issued token, use the
+      <a href="https://www.rfc-editor.org/rfc/rfc9278" rel="noopener" target="_blank">RFC&nbsp;9278</a>
+      JWK Thumbprint URI form:
+    </p>
+<pre><code>key.jwk_thumbprint      # =&gt; "Suiu29qb..."
+key.jwk_thumbprint_uri  # =&gt; "urn:ietf:params:oauth:jwk-thumbprint:sha-256:Suiu29qb..."</code></pre>
+
     <h2>Serve a JWKS</h2>
     <p>
       For multi-key rotation or cross-service verification, publish a JWK Set.
@@ -117,7 +127,28 @@ payload, = JWT.decode(token, key, true, algorithms: [key.algorithm])</code></pre
       only, redirects rejected, 1&nbsp;MB body cap, 5&nbsp;s timeouts, TTL
       cache with <code>ETag</code> revalidation. Tune via keyword args
       (<code>cache_ttl:</code>, <code>timeout:</code>,
-      <code>max_body_bytes:</code>, …).
+      <code>max_body_bytes:</code>, …). <code>jwks[kid]</code> accepts either
+      the bare thumbprint or its RFC&nbsp;9278 URI form.
+    </p>
+
+    <p>
+      By default an unreachable JWKS endpoint raises
+      <code>JWT::PQ::JWKSFetchError</code> once the cache TTL has expired. To
+      keep using the last good set for a bounded time instead, opt in with
+      <code>stale_if_error:</code> (seconds, off by default):
+    </p>
+<pre><code>JWT::PQ::JWKSet.fetch(url,
+  cache_ttl: 300,
+  stale_if_error: 3600,
+  on_stale: -&gt;(error, age) { logger.warn("JWKS refresh failed (#{error.message}); keys are #{age}s old") })</code></pre>
+
+    <p>
+      While the endpoint keeps failing, one refresh is attempted every
+      30&nbsp;seconds and <code>on_stale</code> is called for each failed
+      attempt; keep it quick and non-blocking. This trades revocation speed
+      for availability: a key the issuer has removed stays trusted for up to
+      <code>cache_ttl + stale_if_error</code> seconds, so keep the window
+      short.
     </p>
 
     <p>

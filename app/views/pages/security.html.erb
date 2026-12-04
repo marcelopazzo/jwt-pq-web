@@ -54,7 +54,12 @@
       <li>
         <strong>Hybrid degradation.</strong> In hybrid mode, both the
         Ed25519 and ML-DSA halves must verify. A break in either algorithm
-        alone still leaves the token authenticated.
+        alone still leaves the token authenticated. That only holds if the
+        component keys are used for hybrid tokens alone: a verifier that
+        also trusts the Ed25519 or ML-DSA key of a <code>HybridKey</code>
+        for plain <code>EdDSA</code> or <code>ML-DSA-*</code> tokens loses the
+        protection of the other algorithm. Never publish component keys in a
+        JWKS.
       </li>
       <li>
         <strong>Remote JWKS hardening.</strong>
@@ -63,7 +68,10 @@
         5&nbsp;s open/read timeouts, streams with the body cap honoured
         during read, and surfaces fetch failures as
         <code>JWT::PQ::JWKSFetchError</code> (separate from
-        <code>KeyError</code> for malformed JWKS).
+        <code>KeyError</code> for malformed JWKS), including connection
+        resets, DNS failures and malformed or corrupt HTTP responses. The
+        cache is kept per URL and <code>strict</code> setting, and a URL with
+        no host is rejected.
       </li>
     </ul>
 
@@ -106,7 +114,7 @@
     <h2>Operational guidance</h2>
     <ul>
       <li>Call <code>Key#destroy!</code> when a key is no longer needed — especially in long-running processes where the buffer would otherwise sit in memory indefinitely.</li>
-      <li>Use <code>JWKSet.fetch</code> rather than hand-rolled HTTP for remote JWKS. The defaults are deliberately conservative; raise the limits only after you understand them.</li>
+      <li>Use <code>JWKSet.fetch</code> rather than hand-rolled HTTP for remote JWKS. The defaults are deliberately conservative; raise the limits only after you understand them. If you opt in to <code>stale_if_error:</code>, keep the window short: a key the issuer removed stays trusted until it ends.</li>
       <li>After your PQ migration is complete, pass <code>strict: true</code> to <code>JWKSet.import</code> / <code>JWKSet.fetch</code> so unexpected non-AKP keys in a JWKS raise instead of being silently skipped.</li>
       <li>Publish <code>kid</code> on every token (<code>JWT.encode(payload, key, alg, { kid: key.jwk_thumbprint })</code>) so verifiers can select the right key during rotation.</li>
       <li>Pin the <code>algorithms:</code> array on the verifier side, from the key you resolved (<code>key.algorithm</code>, or <code>key.hybrid_algorithm</code> for a hybrid key) or from your own configuration. Never build it from the token header: <code>algorithms: [header["alg"]]</code> lets a forged <code>"alg": "none"</code> token through (<a href="https://github.com/marcelopazzo/jwt-pq/security/advisories/GHSA-9w94-vggq-2h3j" rel="noopener" target="_blank">GHSA-9w94-vggq-2h3j</a>).</li>

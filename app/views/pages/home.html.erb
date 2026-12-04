@@ -157,7 +157,8 @@ header["alg"]  # =&gt; "ML-DSA-65"</code></pre>
         <p class="feature__body">
           CI runs the full NIST ACVP sigVer known-answer tests against
           <code class="code-inline">Key#verify</code> for all three parameter
-          sets, every push — plus cross-interop against
+          sets, every push — plus cross-interop with the Node.js
+          <code class="code-inline">jose</code> library and
           <code class="code-inline">dilithium-py</code>.
         </p>
         <a href="https://github.com/marcelopazzo/jwt-pq/actions/workflows/interop.yml" class="feature__link" rel="noopener" target="_blank">
