@@ -335,7 +335,7 @@ payload, = JWT.decode(token, nil, true, algorithms: %w[RS256 ML-DSA-65], jwks: j
     <p>
       <code>JWKSet.loader</code> and <code>JWKSet.fetch</code> share one
       process-global cache and ship with defence-in-depth defaults: HTTPS
-      only, redirects rejected, 1&nbsp;MB body cap, 5&nbsp;s timeouts, TTL
+      only, redirects rejected, 1&nbsp;MB body cap, 5&nbsp;s connect and read timeouts, TTL
       cache with <code>ETag</code> revalidation. Tune via keyword args, which
       both take (<code>cache_ttl:</code>, <code>timeout:</code>,
       <code>max_body_bytes:</code>, …; <code>min_refresh_interval:</code> is
