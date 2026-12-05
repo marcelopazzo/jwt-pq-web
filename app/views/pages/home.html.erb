@@ -144,9 +144,10 @@ header["alg"]  # =&gt; "ML-DSA-65"</code></pre>
         <span class="feature__index">04</span>
         <h3 class="feature__title">Remote JWKS, hardened</h3>
         <p class="feature__body">
-          <code class="code-inline">JWT::PQ::JWKSet.fetch(url)</code> with a
-          TTL cache, ETag revalidation, HTTPS-only, 1&nbsp;MB body cap, and
-          redirect rejection. Failures raise
+          <code class="code-inline">JWT::PQ::JWKSet.loader(url)</code> plugs
+          into ruby-jwt's <code class="code-inline">jwks:</code> and picks up
+          rotated keys, with a TTL cache, ETag revalidation, HTTPS-only,
+          1&nbsp;MB body cap, and redirect rejection. Failures raise
           <code class="code-inline">JWKSFetchError</code>.
         </p>
         <a href="https://github.com/marcelopazzo/jwt-pq#fetching-a-remote-jwks" class="feature__link" rel="noopener" target="_blank">

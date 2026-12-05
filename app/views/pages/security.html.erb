@@ -72,7 +72,10 @@
         per-instance mutex. A concurrent <code>destroy!</code> cannot race
         with an in-flight operation — the destroy waits. Read-only
         accessors like <code>#public_key</code> and
-        <code>#jwk_thumbprint</code> do not take the mutex.
+        <code>#jwk_thumbprint</code> do not take the mutex. Since 0.9.0,
+        <code>#public_key</code> returns a frozen copy the key owns, so a
+        caller can no longer change the bytes behind the key's memoized
+        <code>kid</code>.
       </li>
       <li>
         <strong>Hybrid degradation.</strong> In hybrid mode, both the
@@ -101,11 +104,41 @@
         <code>public_only: true</code>).
       </li>
       <li>
+        <strong>Rotation without a refresh flood.</strong>
+        <code>JWT::PQ::JWKSet.loader</code>, the callable for ruby-jwt's
+        <code>jwks:</code> option, trusts the remote JWKS the same way: every
+        member is a verification key only. It drops the private members of
+        every key type (<code>priv</code>, <code>d</code>, <code>p</code>,
+        <code>q</code>, <code>dp</code>, <code>dq</code>, <code>qi</code>,
+        <code>oth</code>) and leaves out symmetric (<code>kty: "oct"</code>)
+        members, which is not configurable. A token with an unknown
+        <code>kid</code> makes it refresh the set, but that <code>kid</code>
+        is unauthenticated, so while a set is cached forced refreshes are
+        limited to one per URL every <code>min_refresh_interval</code>
+        seconds (default 10) across the process: a flood of forged tokens
+        costs at most one outbound request per interval. A failed forced
+        refresh keeps the cached set. The limit does not cover the ordinary
+        fetch: with nothing cached, or an expired set and no
+        <code>stale_if_error:</code>, every decode tries to fetch the
+        document. The URL must come from your configuration, not from a
+        token: the loader does not restrict the hosts it connects to.
+      </li>
+      <li>
         <strong>Strict key encoding.</strong> JWK <code>pub</code> and
         <code>priv</code> must be unpadded base64url (RFC&nbsp;7515
         &sect;2). Padding, the standard <code>+</code> / <code>/</code>
         alphabet and embedded whitespace raise <code>KeyError</code>
         instead of being decoded leniently.
+      </li>
+      <li>
+        <strong>Typed errors for bad arguments.</strong> Since 0.8.1, an
+        algorithm that is not a Symbol or String raises
+        <code>JWT::PQ::UnsupportedAlgorithmError</code>, and key bytes that
+        are not a String raise <code>JWT::PQ::KeyError</code>, instead of a
+        <code>NoMethodError</code>. <code>HybridKey.new</code> raises
+        <code>KeyError</code> when <code>ml_dsa:</code> is not a
+        <code>JWT::PQ::Key</code>, instead of failing at the first sign or
+        verify.
       </li>
     </ul>
 
@@ -137,11 +170,17 @@
         no variable-time code paths over key or signature bytes.
       </li>
       <li>
-        <strong>Fork-safety of in-flight signing.</strong> A
-        <code>Mutex</code> held by a live thread at <code>fork(2)</code>
-        time is inherited locked-with-no-owner in the child. Fork workers
-        before any thread begins signing on a shared key, or construct
-        keys post-fork.
+        <strong>Key copies in forked workers.</strong> Keys can be used in
+        forked workers (Puma, Unicorn, Resque): only the forking thread
+        survives <code>fork(2)</code>, and on MRI a parent thread's lock on
+        the key does not carry over. Call
+        <code>JWT::PQ.reset_handles!</code> from your post-fork hook
+        (<code>on_worker_boot</code> in Puma, <code>after_fork</code> in
+        Unicorn) so each worker allocates its own liboqs handles. But
+        <code>destroy!</code> wipes a key only in the process that calls it:
+        workers forked earlier keep their own copy, so destroy the key in
+        each process that holds it, or load keys in each worker after the
+        fork.
       </li>
     </ul>
 
@@ -149,9 +188,10 @@
     <ul>
       <li>Call <code>Key#destroy!</code> when a key is no longer needed — especially in long-running processes where the buffer would otherwise sit in memory indefinitely.</li>
       <li>Store a seed with the same care as a private key, and never use the same 32&nbsp;bytes as the seed of two keys.</li>
-      <li>Build a <code>JWT::JWK::Set</code> only from keys you trust: it imports whatever a document contains, <code>priv</code> included. For a remote JWKS, use <code>JWKSet.fetch</code>.</li>
-      <li>Use <code>JWKSet.fetch</code> rather than hand-rolled HTTP for remote JWKS. The defaults are deliberately conservative; raise the limits only after you understand them. If you opt in to <code>stale_if_error:</code>, keep the window short: a key the issuer removed stays trusted until it ends.</li>
-      <li>After your PQ migration is complete, pass <code>strict: true</code> to <code>JWKSet.import</code> / <code>JWKSet.fetch</code> so unexpected non-AKP keys in a JWKS raise instead of being silently skipped.</li>
+      <li>Build a <code>JWT::JWK::Set</code> only from keys you trust: it imports whatever a document contains, <code>priv</code> included. For a remote JWKS, use <code>JWKSet.loader</code> or <code>JWKSet.fetch</code>.</li>
+      <li>Use <code>JWKSet.loader</code> (or <code>JWKSet.fetch</code>, to look keys up yourself) rather than hand-rolled HTTP for remote JWKS. The defaults are deliberately conservative; raise the limits only after you understand them. If you opt in to <code>stale_if_error:</code>, keep the window short: a key the issuer removed stays trusted until it ends.</li>
+      <li>Around a decode that uses a remote JWKS, rescue <code>JWT::PQ::JWKSFetchError</code> and <code>JWT::PQ::KeyError</code>, not <code>JWT::PQ::Error</code>: the broader class also catches <code>JWT::PQ::BackendError</code>, and a backend that cannot run on the host should surface as an error, not as rejected tokens. The migration guide shipped with 0.8.0 rescued <code>JWT::PQ::Error</code>; if you copied it, narrow the <code>rescue</code>.</li>
+      <li>After your PQ migration is complete, pass <code>strict: true</code> to <code>JWKSet.import</code> / <code>JWKSet.fetch</code> so unexpected non-AKP keys in a JWKS raise instead of being silently skipped (for <code>JWKSet.loader</code>, <code>strict: true</code> applies to <code>AKP</code> members only).</li>
       <li>Publish <code>kid</code> on every token (<code>JWT.encode(payload, key, alg, { kid: key.jwk_thumbprint })</code>) so verifiers can select the right key during rotation.</li>
       <li>Pin the <code>algorithms:</code> array on the verifier side, from the key you resolved (<code>key.algorithm</code>, or <code>key.hybrid_algorithm</code> for a hybrid key) or from your own configuration. Never build it from the token header: <code>algorithms: [header["alg"]]</code> lets a forged <code>"alg": "none"</code> token through (<a href="https://github.com/marcelopazzo/jwt-pq/security/advisories/GHSA-9w94-vggq-2h3j" rel="noopener" target="_blank">GHSA-9w94-vggq-2h3j</a>).</li>
     </ul>
