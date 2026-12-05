@@ -127,6 +127,16 @@
         alphabet and embedded whitespace raise <code>KeyError</code>
         instead of being decoded leniently.
       </li>
+      <li>
+        <strong>Typed errors for bad arguments.</strong> Since 0.8.1, an
+        algorithm that is not a Symbol or String raises
+        <code>JWT::PQ::UnsupportedAlgorithmError</code>, and key bytes that
+        are not a String raise <code>JWT::PQ::KeyError</code>, instead of a
+        <code>NoMethodError</code>. <code>HybridKey.new</code> raises
+        <code>KeyError</code> when <code>ml_dsa:</code> is not a
+        <code>JWT::PQ::Key</code>, instead of failing at the first sign or
+        verify.
+      </li>
     </ul>
 
     <h2>What the gem does not protect against</h2>
@@ -157,11 +167,17 @@
         no variable-time code paths over key or signature bytes.
       </li>
       <li>
-        <strong>Fork-safety of in-flight signing.</strong> A
-        <code>Mutex</code> held by a live thread at <code>fork(2)</code>
-        time is inherited locked-with-no-owner in the child. Fork workers
-        before any thread begins signing on a shared key, or construct
-        keys post-fork.
+        <strong>Key copies in forked workers.</strong> Keys can be used in
+        forked workers (Puma, Unicorn, Resque): only the forking thread
+        survives <code>fork(2)</code>, and on MRI a parent thread's lock on
+        the key does not carry over. Call
+        <code>JWT::PQ.reset_handles!</code> from your post-fork hook
+        (<code>on_worker_boot</code> in Puma, <code>after_fork</code> in
+        Unicorn) so each worker allocates its own liboqs handles. But
+        <code>destroy!</code> wipes a key only in the process that calls it:
+        workers forked earlier keep their own copy, so destroy the key in
+        each process that holds it, or load keys in each worker after the
+        fork.
       </li>
     </ul>
 
