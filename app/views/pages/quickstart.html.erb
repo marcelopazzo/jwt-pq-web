@@ -21,23 +21,36 @@
     <h2>Requirements</h2>
     <ul>
       <li>Ruby &ge; 3.2 — CI covers 3.2, 3.3, 3.4, and 4.0 on Linux and macOS.</li>
-      <li>A C compiler (gcc or clang) — only needed at install time.</li>
-      <li>CMake &ge; 3.15 to build the bundled liboqs — only at install time, and not at all with <code class="code-inline">JWT_PQ_BACKEND=openssl</code> (see <a href="#backends">Backends</a>).</li>
+      <li>ruby-jwt &ge; 3.2 (the <code>jwt</code> gem). Earlier 3.x releases are affected by <a href="https://github.com/advisories/GHSA-c32j-vqhx-rx3x" rel="noopener" target="_blank">GHSA-c32j-vqhx-rx3x</a>, which has no patch release before 3.2.0.</li>
+      <li>A C compiler (gcc or clang) and CMake &ge; 3.15 to build the bundled liboqs — only at install time. Neither is needed with <code class="code-inline">JWT_PQ_BACKEND=openssl</code> (see <a href="#backends">Backends</a>) or a system liboqs: jwt-pq then builds nothing and needs no build tools, not even <code>make</code>.</li>
     </ul>
 
     <h2>Install the gem</h2>
-<pre><code>gem "jwt-pq", "~&gt; 0.9"
+<pre><code>gem "jwt-pq", "~&gt; 0.10"
 
 # Optional — only if you want the hybrid algorithms
-gem "jwt-eddsa"</code></pre>
+gem "ed25519"</code></pre>
 
     <p>
-      By default the gem builds the bundled liboqs. To link against a
-      system-installed liboqs instead, pass <code class="code-inline">--use-system-libraries</code>
-      at install time (persisted for Bundler):
+      By default the gem builds the bundled liboqs. To use a
+      system-installed liboqs instead, set
+      <code class="code-inline">JWT_PQ_USE_SYSTEM_LIBRARIES=1</code> at
+      install time, as an environment variable, as a
+      <code>NAME=value</code> argument after <code>--</code>, or persisted
+      for Bundler:
     </p>
-<pre><code>bundle config build.jwt-pq --use-system-libraries
+<pre><code>JWT_PQ_USE_SYSTEM_LIBRARIES=1 gem install jwt-pq
+gem install jwt-pq -- JWT_PQ_USE_SYSTEM_LIBRARIES=1
+
+bundle config build.jwt-pq JWT_PQ_USE_SYSTEM_LIBRARIES=1
 bundle install</code></pre>
+    <p>
+      The install runs the gem's extension through Rake, so options are
+      given as <code>NAME=value</code>. A <code>--flag</code> after
+      <code>--</code> makes the install fail with <code>invalid option</code>,
+      including <code class="code-inline">--use-system-libraries</code>,
+      which jwt-pq 0.9 and earlier suggested but ignored.
+    </p>
 
     <p>
       At runtime, if liboqs is not on the default linker path, point the gem
@@ -191,6 +204,20 @@ full_key = JWT::PQ::Key.from_pem_pair(public_pem: spki, private_pem: pkcs8)</cod
       <code class="code-inline">from_pem_pair</code> a public key of the
       wrong size for its algorithm is reported as such instead of as a
       <code class="code-inline">JWT::PQ::KeyMismatchError</code>.
+    </p>
+    <p>
+      Upgrading to 0.10: replace any
+      <code class="code-inline">--use-system-libraries</code> or
+      <code class="code-inline">--enable-system-libraries</code> install flag
+      with <code class="code-inline">JWT_PQ_USE_SYSTEM_LIBRARIES=1</code>.
+      jwt-pq no longer depends on or loads <code>pqc_asn1</code>, so require
+      it yourself if you used it through jwt-pq, and
+      <code class="code-inline">Key::ALGORITHM_OIDS</code> and
+      <code class="code-inline">Key::OID_TO_ALGORITHM</code> now hold dotted
+      Strings such as <code class="code-inline">"2.16.840.1.101.3.4.3.17"</code>.
+      Public key PEMs whose AlgorithmIdentifier carries parameters, or whose
+      OID is not in canonical DER, are rejected. Your app must be on
+      ruby-jwt 3.2 or later.
     </p>
 
     <p>
