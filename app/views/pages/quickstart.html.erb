@@ -26,7 +26,7 @@
     </ul>
 
     <h2>Install the gem</h2>
-<pre><code>gem "jwt-pq", "~&gt; 0.8"
+<pre><code>gem "jwt-pq", "~&gt; 0.9"
 
 # Optional — only if you want the hybrid algorithms
 gem "jwt-eddsa"</code></pre>
@@ -102,6 +102,14 @@ payload["sub"] # =&gt; "u-1"</code></pre>
 pub = JWT::PQ::Key.from_public_key("ML-DSA-65", public_key_bytes)
 
 JWT.decode(token, pub, true, algorithms: ["ML-DSA-65"])</code></pre>
+    <p>
+      <code class="code-inline">Key#public_key</code> returns a frozen,
+      binary-encoded String that the key owns: the key keeps its own copy of
+      the bytes you pass to <code class="code-inline">Key.new</code> or
+      <code class="code-inline">Key.from_public_key</code>, so changing your
+      String afterwards does not change the key. To modify the bytes, work
+      on a copy (<code class="code-inline">key.public_key.dup</code>).
+    </p>
 
     <h2>Keys from a seed</h2>
     <p>
@@ -155,7 +163,13 @@ full_key = JWT::PQ::Key.from_pem_pair(public_pem: spki, private_pem: pkcs8)</cod
       <code class="code-inline">Key.from_pem</code>;
       <code class="code-inline">from_pem_pair</code> still works and checks
       the private key against the public one. On import, the seed, expanded
-      key and public key must all belong together.
+      key and public key must all belong together. A malformed PEM (an
+      argument that is not a String, bad markers or base64, DER that does
+      not parse, a label other than <code>PUBLIC KEY</code> or
+      <code>PRIVATE KEY</code>, or a key of the wrong size) raises
+      <code class="code-inline">JWT::PQ::KeyError</code>. A public key PEM
+      is read from its first block, which must be a <code>PUBLIC KEY</code>
+      block.
     </p>
     <p>
       Upgrading from 0.7 or earlier: private JWKs and PEMs written by those
@@ -166,6 +180,17 @@ full_key = JWT::PQ::Key.from_pem_pair(public_pem: spki, private_pem: pkcs8)</cod
       formats. JWK <code>pub</code> and <code>priv</code> must now be
       unpadded base64url: padding, <code>+</code>, <code>/</code> or
       whitespace raise <code class="code-inline">JWT::PQ::KeyError</code>.
+    </p>
+    <p>
+      Upgrading to 0.9: <code class="code-inline">Key#public_key</code> is
+      now frozen, so code that changed that String in place raises
+      <code>FrozenError</code>; use <code class="code-inline">key.public_key.dup</code>.
+      Malformed public key PEMs raise <code class="code-inline">JWT::PQ::KeyError</code>
+      instead of a <code>PqcAsn1</code> error, <code>TypeError</code> or
+      <code>NoMethodError</code>, and in
+      <code class="code-inline">from_pem_pair</code> a public key of the
+      wrong size for its algorithm is reported as such instead of as a
+      <code class="code-inline">JWT::PQ::KeyMismatchError</code>.
     </p>
 
     <p>

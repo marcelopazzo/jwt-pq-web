@@ -72,7 +72,10 @@
         per-instance mutex. A concurrent <code>destroy!</code> cannot race
         with an in-flight operation — the destroy waits. Read-only
         accessors like <code>#public_key</code> and
-        <code>#jwk_thumbprint</code> do not take the mutex.
+        <code>#jwk_thumbprint</code> do not take the mutex. Since 0.9.0,
+        <code>#public_key</code> returns a frozen copy the key owns, so a
+        caller can no longer change the bytes behind the key's memoized
+        <code>kid</code>.
       </li>
       <li>
         <strong>Hybrid degradation.</strong> In hybrid mode, both the

@@ -43,10 +43,10 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     assert_no_match "rescue JWT::PQ::Error", response.body
   end
 
-  test "install snippets pin jwt-pq 0.8" do
+  test "install snippets pin jwt-pq 0.9" do
     %w[/quickstart /hybrid].each do |path|
       get path
-      assert_match 'gem "jwt-pq", "~&gt; 0.8"', response.body, path
+      assert_match 'gem "jwt-pq", "~&gt; 0.9"', response.body, path
     end
   end
 
