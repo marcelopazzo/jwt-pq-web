@@ -77,11 +77,14 @@ jwt-pq builds its bundled liboqs during `bundle install`, so CMake and a C compi
 - **No emojis** in code, commits, or UI copy.
 - **All code, commits, docs, UI copy in English.**
 - **Run tests after every change** — `bin/rails test && bundle exec rubocop`.
-- **Do not push without explicit request.** Commit locally; user reviews before push.
+- **Push and open a PR when the task asks for one.** Work on your own branch; never push to `main`, never force-push a branch you did not create, and never merge or deploy without the maintainer's explicit OK. One PR per logical change, merged with squash.
+- **After a merge that affects production, remind the maintainer to run `deploy.yml`.** Deploys are manual only.
 
 ## When the gem changes
 
-This site is downstream of `jwt-pq`. When the gem releases a version:
+This site is downstream of `jwt-pq`. Every gem release is followed by a site PR covering everything in it. The PR can be opened as a draft before the release, but the `Gemfile.lock` bump can only be added once the version is on RubyGems, and the PR must not merge before that. In PR bodies, reference gem PRs as `marcelopazzo/jwt-pq#N`: a bare `#N` links to this repository. Check the copy against the gem's README, CHANGELOG, MIGRATING, SECURITY.md and SPEC.md for that version.
+
+When the gem releases a version:
 
 - Bump the `Gemfile` constraint and run `bundle update jwt-pq`.
 - Run the full test suite — fixture tokens / JWKs may need regenerating via `bin/rails runner script/generate_fixtures.rb`.
