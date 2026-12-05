@@ -35,6 +35,14 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     assert_match "stale_if_error", response.body
   end
 
+  test "GET /quickstart recommends JWKSet.loader with a narrow rescue" do
+    get "/quickstart"
+    assert_match "JWT::PQ::JWKSet.loader", response.body
+    assert_match "min_refresh_interval", response.body
+    assert_match "rescue JWT::PQ::JWKSFetchError, JWT::PQ::KeyError", response.body
+    assert_no_match "rescue JWT::PQ::Error", response.body
+  end
+
   test "install snippets pin jwt-pq 0.8" do
     %w[/quickstart /hybrid].each do |path|
       get path

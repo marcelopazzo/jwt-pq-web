@@ -201,6 +201,76 @@ File.write("public/.well-known/jwks.json", jwks.to_json)</code></pre>
 File.write("public/.well-known/jwks.json", JSON.generate(jwks.export))</code></pre>
 
     <h2>Consume a remote JWKS</h2>
+    <p>
+      Since 0.8.1, pass <code class="code-inline">JWT::PQ::JWKSet.loader</code>
+      to ruby-jwt's <code>jwks:</code> option. It fetches the document over
+      HTTPS, caches it, and picks up keys the issuer rotates in:
+    </p>
+<pre><code># Build it once, at boot, and reuse it for every decode.
+JWKS = JWT::PQ::JWKSet.loader("https://issuer.example/.well-known/jwks.json")
+
+def verify(token)
+  payload, = JWT.decode(token, nil, true, algorithms: %w[ML-DSA-65 EdDSA], jwks: JWKS)
+  payload
+rescue JWT::PQ::JWKSFetchError, JWT::PQ::KeyError =&gt; e
+  # JWKS unreachable or malformed: fail as a verification error, not a 500.
+  raise JWT::DecodeError, "could not load verification keys: #{e.message}"
+end</code></pre>
+    <p>
+      List in <code>algorithms:</code> the algorithms you accept, from your
+      own configuration; ruby-jwt finds the key by the token's
+      <code>kid</code> and verifies the signature with it. Keep the
+      <code>rescue</code>: when nothing usable is cached and the fetch fails,
+      <code class="code-inline">JWT.decode</code> raises
+      <code>JWT::PQ::JWKSFetchError</code>, or <code>JWT::PQ::KeyError</code>
+      for a malformed document, and neither is a
+      <code>JWT::DecodeError</code>. Rescue those two only, not
+      <code>JWT::PQ::Error</code>: that also covers
+      <code>JWT::PQ::BackendError</code> (and <code>LiboqsError</code>),
+      which means the ML-DSA backend cannot run on this host, and turning it
+      into rejected tokens would hide it behind 401s.
+    </p>
+    <p>
+      The set holds every member ruby-jwt can use, not only the ML-DSA ones,
+      so one JWKS can carry classical and ML-DSA keys during a migration. RSA
+      and EC keys work out of the box; Ed25519 (<code>OKP</code>) keys need
+      the <code>jwt-eddsa</code> gem, loaded at boot. Members ruby-jwt cannot
+      build are left out, and a malformed <code>AKP</code> member raises
+      <code>JWT::PQ::KeyError</code>. Private key members (<code>priv</code>,
+      <code>d</code>, …) are dropped and symmetric (<code>oct</code>)
+      members are left out entirely, since a shared secret in a published
+      JWKS would let anyone forge HMAC tokens. ruby-jwt takes the first
+      member whose <code>kid</code> matches, so give every member its own
+      <code>kid</code>.
+    </p>
+    <p>
+      The token's <code>kid</code> is compared with each member's
+      <code>kid</code> exactly as written: a token whose <code>kid</code> is
+      the RFC&nbsp;9278 URI form of a thumbprint only matches a member whose
+      <code>kid</code> is that same URI. Tokens without a <code>kid</code>
+      do not work with <code>jwks:</code>, since ruby-jwt needs it to pick
+      the key.
+    </p>
+    <p>
+      <strong>Key rotation.</strong> When a token's <code>kid</code> is not
+      in the cached set, ruby-jwt asks the loader again with
+      <code>invalidate: true</code>, and the loader revalidates the document
+      with a conditional GET even inside <code>cache_ttl</code>, so a token
+      signed with a newly published key verifies at once. That
+      <code>kid</code> comes from a token whose signature has not been
+      checked yet, so forced refreshes are rate limited to one per URL every
+      <code>min_refresh_interval</code> seconds (default 10). Tokens with
+      unknown <code>kid</code>s inside the interval fail without a request.
+      If a forced refresh fails while the cached set is still inside
+      <code>cache_ttl</code>, the cached set is kept and the token fails with
+      ruby-jwt's "Could not find public key".
+    </p>
+    <p>
+      <code class="code-inline">JWT::PQ::JWKSet.fetch</code> is the same
+      fetch and cache returning a <code class="code-inline">JWT::PQ::JWKSet</code>,
+      for code that looks keys up itself. Take the algorithm from the key you
+      resolved:
+    </p>
 <pre><code>jwks = JWT::PQ::JWKSet.fetch("https://issuer.example/.well-known/jwks.json")
 
 _payload, header = JWT.decode(token, nil, false)  # peek, unverified
@@ -209,16 +279,17 @@ payload, = JWT.decode(token, key, true, algorithms: [key.algorithm])</code></pre
 
     <p>
       For a set you already hold, such as your own keys mid-migration,
-      ruby-jwt can pick the key by <code>kid</code> itself. Pin the allowed
+      ruby-jwt can pick the key by <code>kid</code> from a
+      <code class="code-inline">JWT::JWK::Set</code>. Pin the allowed
       algorithms from your configuration:
     </p>
 <pre><code>jwks = JWT::JWK::Set.new([JWT::JWK.new(ml_dsa_key), JWT::JWK.new(rsa_key)])
 payload, = JWT.decode(token, nil, true, algorithms: %w[RS256 ML-DSA-65], jwks: jwks)</code></pre>
     <p>
-      For a remote set, keep using <code class="code-inline">JWKSet.fetch</code>:
-      it imports every member as a public key and ignores any
-      <code>priv</code>, where <code class="code-inline">JWT::JWK::Set</code>
-      imports what the document contains.
+      For a remote set, use <code class="code-inline">JWKSet.loader</code> or
+      <code class="code-inline">JWKSet.fetch</code>: both import every member
+      as a public key only, where <code class="code-inline">JWT::JWK::Set</code>
+      imports what the document contains, private members included.
     </p>
 
     <div class="callout callout--warn">
@@ -237,12 +308,14 @@ payload, = JWT.decode(token, nil, true, algorithms: %w[RS256 ML-DSA-65], jwks: j
     </div>
 
     <p>
-      <code>JWKSet.fetch</code> ships with defence-in-depth defaults: HTTPS
+      <code>JWKSet.loader</code> and <code>JWKSet.fetch</code> share one
+      process-global cache and ship with defence-in-depth defaults: HTTPS
       only, redirects rejected, 1&nbsp;MB body cap, 5&nbsp;s timeouts, TTL
-      cache with <code>ETag</code> revalidation. Tune via keyword args
-      (<code>cache_ttl:</code>, <code>timeout:</code>,
-      <code>max_body_bytes:</code>, …). <code>jwks[kid]</code> accepts either
-      the bare thumbprint or its RFC&nbsp;9278 URI form.
+      cache with <code>ETag</code> revalidation. Tune via keyword args, which
+      both take (<code>cache_ttl:</code>, <code>timeout:</code>,
+      <code>max_body_bytes:</code>, …; <code>min_refresh_interval:</code> is
+      for <code>loader</code> only). <code>jwks[kid]</code> accepts either
+      the bare thumbprint or its RFC&nbsp;9278 URI form; the loader does not.
     </p>
 
     <p>
@@ -275,6 +348,15 @@ payload, = JWT.decode(token, nil, true, algorithms: %w[RS256 ML-DSA-65], jwks: j
       restore fail-fast behaviour:
     </p>
 <pre><code>JWT::PQ::JWKSet.fetch(url, strict: true)</code></pre>
+    <p>
+      <code>JWKSet.loader</code> keeps classical members, so there
+      <code>strict: true</code> applies to <code>AKP</code> members only: one
+      with an <code>alg</code> jwt-pq does not support raises instead of
+      being left out, and other members are left to ruby-jwt. Use one
+      <code>strict:</code> mode per URL: the two modes keep separate cache
+      entries, so with both, a rotated key one loader has picked up can take
+      up to <code>cache_ttl</code> to reach the other.
+    </p>
 
     <h2>Try it live</h2>
     <p>
