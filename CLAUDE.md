@@ -44,12 +44,12 @@ bin/rails jwks:rotate           # Rotate the long-lived JWKS key pair
 - Solid Queue / Solid Cache / Solid Cable (no Redis)
 - Puma behind Thruster
 - Kamal 2 for deploy
-- `jwt-pq ~> 0.10` (the whole reason this app exists)
+- `jwt-pq 0.11.0.rc1` (the whole reason this app exists; pinned exactly while on a release candidate)
 - `ed25519 ~> 1.4` (reserved for hybrid samples once the gem exposes a canonical hybrid JWK export)
 
 ## System dependency
 
-jwt-pq builds its bundled liboqs during `bundle install`, so CMake and a C compiler must be installed (the production Docker image installs both via apt). The app uses the default liboqs backend; do not set `JWT_PQ_BACKEND`. Since jwt-pq 0.8.0 liboqs is loaded at the first ML-DSA operation, not at boot, so `/up` loads it explicitly and returns 503 when it is unavailable.
+Since jwt-pq 0.11 the gem ships precompiled platform gems that bundle liboqs (`x86_64-linux-gnu`, `aarch64-linux-gnu`, `x86_64-linux-musl`, `aarch64-linux-musl`, `arm64-darwin`), so `bundle install` needs no CMake or C compiler for it on those platforms; production (aarch64 glibc) and CI (x86_64 glibc) use them. Keep those platforms in `Gemfile.lock`. CMake and a C compiler are only needed for a source install on any other platform. The app uses the default liboqs backend; do not set `JWT_PQ_BACKEND`. Since jwt-pq 0.8.0 liboqs is loaded at the first ML-DSA operation, not at boot, so `/up` loads it explicitly and returns 503 when it is unavailable.
 
 ## Deploy
 
