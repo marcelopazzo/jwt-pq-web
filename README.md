@@ -9,13 +9,23 @@ live JWT debugger that verifies post-quantum tokens against the real
 
 ## Running locally
 
-1. Install CMake and a C compiler (on macOS: `brew install cmake`).
+Tool versions are pinned in `.tool-versions` (Ruby, plus the CMake that
+jwt-pq needs to build its bundled liboqs) and are meant to be managed with
+[mise](https://mise.jdx.dev):
+
+1. Install mise and a C compiler (on macOS: `xcode-select --install`).
+2. `mise install` installs the pinned Ruby and CMake.
    `bundle install` builds the liboqs that jwt-pq bundles; the app uses
    that default backend, so leave `JWT_PQ_BACKEND` unset.
-2. `bundle install`
-3. `bin/rails db:prepare`
-4. `bin/dev`
-5. http://localhost:3000
+3. `mise exec -- bin/setup` installs gems, prepares the database and
+   starts `bin/dev` (pass `--skip-server` to stop before the server).
+4. http://localhost:3000
+
+Run the other commands through mise too (`mise exec -- bin/rails test`),
+or activate mise in your shell so they pick up the pinned versions.
+
+When bumping Ruby, update `.tool-versions`, `.ruby-version` and the
+`RUBY_VERSION` in the `Dockerfile` together; CI fails if they disagree.
 
 ## Tests
 
