@@ -16,6 +16,17 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      - name: Check Ruby version is consistent
+        run: |
+          ruby_version_file=$(sed 's/^ruby-//' .ruby-version)
+          tool_versions=$(awk '$1 == "ruby" { print $2 }' .tool-versions)
+          dockerfile=$(sed -n 's/^ARG RUBY_VERSION=//p' Dockerfile)
+          echo ".ruby-version=$ruby_version_file .tool-versions=$tool_versions Dockerfile=$dockerfile"
+          if [ -z "$ruby_version_file" ] || [ "$ruby_version_file" != "$tool_versions" ] || [ "$ruby_version_file" != "$dockerfile" ]; then
+            echo "::error::Ruby version differs between .ruby-version, .tool-versions and Dockerfile"
+            exit 1
+          fi
+
       - name: Install liboqs build prerequisites
         run: sudo apt-get update && sudo apt-get install --no-install-recommends -y cmake ninja-build build-essential
 

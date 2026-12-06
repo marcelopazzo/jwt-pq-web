@@ -11,6 +11,8 @@ Signing is deliberately not exposed. Adopters should not paste real private keys
 
 ## Development commands
 
+Ruby and CMake versions are pinned in `.tool-versions` and managed with mise: run `mise install` once, then run every Ruby command through `mise exec --` (e.g. `mise exec -- bin/rails test`). Do not use asdf, rbenv or the system Ruby.
+
 ```bash
 bin/setup                       # Install deps + prepare DB (first run)
 bin/dev                         # Start dev server (Puma + Tailwind watcher)
@@ -49,7 +51,7 @@ bin/rails jwks:rotate           # Rotate the long-lived JWKS key pair
 
 ## System dependency
 
-jwt-pq builds its bundled liboqs during `bundle install`, so CMake and a C compiler must be installed (the production Docker image installs both via apt). The app uses the default liboqs backend; do not set `JWT_PQ_BACKEND`. Since jwt-pq 0.8.0 liboqs is loaded at the first ML-DSA operation, not at boot, so `/up` loads it explicitly and returns 503 when it is unavailable.
+jwt-pq builds its bundled liboqs during `bundle install`, so CMake and a C compiler must be installed. Locally CMake comes from mise (`.tool-versions`); CI and the production Docker image install it via apt. The app uses the default liboqs backend; do not set `JWT_PQ_BACKEND`. Since jwt-pq 0.8.0 liboqs is loaded at the first ML-DSA operation, not at boot, so `/up` loads it explicitly and returns 503 when it is unavailable.
 
 ## Deploy
 
@@ -76,6 +78,7 @@ jwt-pq builds its bundled liboqs during `bundle install`, so CMake and a C compi
 - **No `Co-Authored-By`** trailer on any commit.
 - **No emojis** in code, commits, or UI copy.
 - **All code, commits, docs, UI copy in English.**
+- **Keep the Ruby version in sync.** A Ruby bump updates `.tool-versions`, `.ruby-version` and the Dockerfile's `RUBY_VERSION` in the same PR; CI checks they match.
 - **Run tests after every change** — `bin/rails test && bundle exec rubocop`.
 - **Push and open a PR when the task asks for one.** Work on your own branch; never push to `main`, never force-push a branch you did not create, and never merge or deploy without the maintainer's explicit OK. One PR per logical change, merged with squash.
 - **After a merge that affects production, remind the maintainer to run `deploy.yml`.** Deploys are manual only.
