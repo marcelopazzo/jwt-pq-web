@@ -57,4 +57,43 @@ class JwksKeyStoreTest < ActiveSupport::TestCase
   ensure
     key&.destroy!
   end
+
+  test "concurrent first access from several processes yields one complete key pair" do
+    readers = 4.times.map do
+      reader, writer = IO.pipe
+      pid = fork do
+        reader.close
+        writer.write(JwksKeyStore.public_jwk[:kid])
+      rescue StandardError => e
+        writer.write("error: #{e.class}: #{e.message}")
+      ensure
+        writer.close
+        exit!(0)
+      end
+      writer.close
+      [ pid, reader ]
+    end
+
+    kids = readers.map do |pid, reader|
+      kid = reader.read
+      reader.close
+      Process.wait(pid)
+      kid
+    end
+
+    assert_equal 1, kids.uniq.size, "expected one kid, got #{kids.inspect}"
+    assert_equal JwksKeyStore.public_jwk[:kid], kids.first
+  end
+
+  test "rotate! replaces the files in place and leaves no temp files behind" do
+    JwksKeyStore.public_jwk
+    public_path = File.join(@storage_dir, "jwks_public.json")
+    old_inode = File.stat(public_path).ino
+
+    JwksKeyStore.rotate!
+
+    refute_equal old_inode, File.stat(public_path).ino
+    assert_equal 0o600, File.stat(File.join(@storage_dir, "jwks_private.json")).mode & 0o777
+    assert_empty Dir.glob(File.join(@storage_dir, "*.tmp"), File::FNM_DOTMATCH)
+  end
 end
