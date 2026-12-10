@@ -13,13 +13,14 @@ Tool versions are pinned in `.tool-versions` (Ruby, plus the CMake that
 jwt-pq needs only where it builds liboqs from source) and are meant to be
 managed with [mise](https://mise.jdx.dev):
 
-1. Install mise.
+1. Install mise and a C compiler with `make` (on macOS:
+   `xcode-select --install`). Other gems in the bundle, such as Puma,
+   build native extensions.
 2. `mise install` installs the pinned Ruby and CMake.
    On Linux (x86_64/aarch64, glibc or musl) and Apple Silicon macOS,
    `bundle install` uses jwt-pq's precompiled gem, which bundles liboqs.
-   Elsewhere it builds liboqs from source and also needs a C compiler
-   (on macOS: `xcode-select --install`). The app uses that default
-   liboqs backend, so leave `JWT_PQ_BACKEND` unset.
+   Elsewhere it builds liboqs from source with that CMake. The app uses
+   that default liboqs backend, so leave `JWT_PQ_BACKEND` unset.
 3. `mise exec -- bin/setup` installs gems, prepares the database and
    starts `bin/dev` (pass `--skip-server` to stop before the server).
 4. http://localhost:3000
