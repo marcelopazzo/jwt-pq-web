@@ -43,10 +43,10 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     assert_no_match "rescue JWT::PQ::Error", response.body
   end
 
-  test "install snippets pin jwt-pq 0.10 and name ed25519 for hybrid" do
+  test "install snippets pin jwt-pq 0.11 and name ed25519 for hybrid" do
     %w[/quickstart /hybrid].each do |path|
       get path
-      assert_match 'gem "jwt-pq", "~&gt; 0.10"', response.body, path
+      assert_match 'gem "jwt-pq", "~&gt; 0.11"', response.body, path
       assert_match 'gem "ed25519"', response.body, path
       assert_no_match 'gem "jwt-eddsa"', response.body, path
     end
@@ -66,6 +66,10 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     assert_match "bundle config build.jwt-pq JWT_PQ_USE_SYSTEM_LIBRARIES=1", response.body
     assert_no_match "bundle config build.jwt-pq --use-system-libraries", response.body
     assert_match "Upgrading to 0.10", response.body
+    assert_match "Upgrading to 0.11", response.body
+    assert_match "The bundled liboqs is now 0.17.0", response.body
+    assert_match "gem install jwt-pq --platform ruby", response.body
+    assert_match "bundle lock --add-platform x86_64-linux", response.body
     assert_match "JWT::PQ::Key.from_seed(:ml_dsa_65, seed)", response.body
     assert_match "JWT::PQ.seed_keygen_available?", response.body
     assert_match "RFC&nbsp;9881", response.body
