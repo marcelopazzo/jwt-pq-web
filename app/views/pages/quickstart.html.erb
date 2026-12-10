@@ -245,7 +245,10 @@ full_key = JWT::PQ::Key.from_pem_pair(public_pem: spki, private_pem: pkcs8)</cod
       (<code class="code-inline">gem "jwt-pq", force_ruby_platform: true</code>)
       to keep a system liboqs, or set <code class="code-inline">OQS_LIB</code>
       at runtime. <code class="code-inline">JWT_PQ_BACKEND=openssl</code> at
-      runtime still selects OpenSSL.
+      runtime still selects OpenSSL. The bundled liboqs is now 0.17.0 (was
+      0.16.0), with no change to jwt-pq's API, and seeded key generation
+      also accepts a system or <code class="code-inline">OQS_LIB</code>
+      liboqs 0.17.0.
     </p>
 
     <p>

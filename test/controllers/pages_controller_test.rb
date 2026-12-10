@@ -67,6 +67,7 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     assert_no_match "bundle config build.jwt-pq --use-system-libraries", response.body
     assert_match "Upgrading to 0.10", response.body
     assert_match "Upgrading to 0.11", response.body
+    assert_match "The bundled liboqs is now 0.17.0", response.body
     assert_match "gem install jwt-pq --platform ruby", response.body
     assert_match "bundle lock --add-platform x86_64-linux", response.body
     assert_match "JWT::PQ::Key.from_seed(:ml_dsa_65, seed)", response.body
