@@ -104,15 +104,6 @@
         <code>ECPrivateKey</code> forms, compressed points).
       </li>
       <li>
-        <strong>Deprecated <code>EdDSA+ML-DSA-*</code>.</strong> Both halves
-        of the deprecated hybrid format sign the same input, so each is also
-        a valid signature under its own key. jwt-pq requires both, but a
-        verifier that also trusts the Ed25519 or ML-DSA key of a
-        <code>HybridKey</code> for plain <code>EdDSA</code> or
-        <code>ML-DSA-*</code> tokens loses the protection of the other
-        algorithm. Never publish those component keys in a JWKS.
-      </li>
-      <li>
         <strong>Remote JWKS hardening.</strong>
         <code>JWT::PQ::JWKSet.fetch</code> enforces HTTPS, rejects
         redirects, caps response bodies (1&nbsp;MB default), applies
@@ -160,10 +151,7 @@
         algorithm that is not a Symbol or String raises
         <code>JWT::PQ::UnsupportedAlgorithmError</code>, and key bytes that
         are not a String raise <code>JWT::PQ::KeyError</code>, instead of a
-        <code>NoMethodError</code>. <code>HybridKey.new</code> raises
-        <code>KeyError</code> when <code>ml_dsa:</code> is not a
-        <code>JWT::PQ::Key</code>, instead of failing at the first sign or
-        verify.
+        <code>NoMethodError</code>.
       </li>
     </ul>
 
@@ -225,7 +213,7 @@
       <li>Around a decode that uses a remote JWKS, rescue <code>JWT::PQ::JWKSFetchError</code> and <code>JWT::PQ::KeyError</code>, not <code>JWT::PQ::Error</code>: the broader class also catches <code>JWT::PQ::BackendError</code>, and a backend that cannot run on the host should surface as an error, not as rejected tokens. The migration guide shipped with 0.8.0 rescued <code>JWT::PQ::Error</code>; if you copied it, narrow the <code>rescue</code>.</li>
       <li>After your PQ migration is complete, pass <code>strict: true</code> to <code>JWKSet.import</code> / <code>JWKSet.fetch</code> so unexpected non-AKP keys in a JWKS raise instead of being silently skipped (for <code>JWKSet.loader</code>, <code>strict: true</code> applies to <code>AKP</code> members only).</li>
       <li>Publish <code>kid</code> on every token (<code>JWT.encode(payload, key, alg, { kid: key.jwk_thumbprint })</code>) so verifiers can select the right key during rotation.</li>
-      <li>Pin the <code>algorithms:</code> array on the verifier side, from the key you resolved (<code>key.algorithm</code>, which for a <code>JWT::PQ::CompositeKey</code> is the composite <code>alg</code>; <code>key.hybrid_algorithm</code> for the deprecated <code>JWT::PQ::HybridKey</code>) or from your own configuration. Never build it from the token header: <code>algorithms: [header["alg"]]</code> lets a forged <code>"alg": "none"</code> token through (<a href="https://github.com/marcelopazzo/jwt-pq/security/advisories/GHSA-9w94-vggq-2h3j" rel="noopener" target="_blank">GHSA-9w94-vggq-2h3j</a>).</li>
+      <li>Pin the <code>algorithms:</code> array on the verifier side, from the key you resolved (<code>key.algorithm</code>, which for a <code>JWT::PQ::CompositeKey</code> is the composite <code>alg</code>) or from your own configuration. Never build it from the token header: <code>algorithms: [header["alg"]]</code> lets a forged <code>"alg": "none"</code> token through (<a href="https://github.com/marcelopazzo/jwt-pq/security/advisories/GHSA-9w94-vggq-2h3j" rel="noopener" target="_blank">GHSA-9w94-vggq-2h3j</a>).</li>
     </ul>
 
     <h2>Reporting a vulnerability</h2>

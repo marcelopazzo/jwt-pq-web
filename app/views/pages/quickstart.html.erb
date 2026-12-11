@@ -29,10 +29,7 @@
     </ul>
 
     <h2>Install the gem</h2>
-<pre><code>gem "jwt-pq", "~&gt; 0.12"
-
-# Optional — only for the deprecated EdDSA+ML-DSA-* hybrid mode
-gem "ed25519"</code></pre>
+<pre><code>gem "jwt-pq", "~&gt; 0.12"</code></pre>
     <p>
       The experimental <%= link_to "composite ML-DSA", hybrid_path %>
       algorithms need no extra gem: their ECDSA or Ed25519 half uses Ruby's
@@ -267,12 +264,8 @@ full_key = JWT::PQ::Key.from_pem_pair(public_pem: spki, private_pem: pkcs8)</cod
       <code class="code-inline">fetch</code> and
       <code class="code-inline">loader</code>, where it was left out, and
       <code class="code-inline">JWT::PQ::JWK.import</code> accepts it where
-      it raised. The <code>EdDSA+ML-DSA-*</code> hybrid format and
-      <code class="code-inline">JWT::PQ::HybridKey</code> are deprecated:
-      existing tokens and keys keep working, building a
-      <code>HybridKey</code> prints a warning once per process, and the
-      <code>ed25519</code> gem is now needed only for that mode. It will be
-      removed in a later breaking release;
+      it raised. The older <code>EdDSA+ML-DSA-*</code> hybrid format is deprecated
+      and will be removed in a later release;
       <a href="https://github.com/marcelopazzo/jwt-pq/blob/main/MIGRATING.md#from-eddsaml-dsa--to-composite-ml-dsa" rel="noopener" target="_blank">MIGRATING.md</a>
       has the steps to move to a composite algorithm.
     </p>
@@ -411,9 +404,7 @@ payload, = JWT.decode(token, nil, true, algorithms: %w[RS256 ML-DSA-65], jwks: j
         lets a forged token with <code>"alg": "none"</code> and no signature
         decode successfully. For a <code>JWT::PQ::CompositeKey</code>,
         <code>key.algorithm</code> is the composite <code>alg</code>
-        (<code>"ML-DSA-65-ES256"</code>); for the deprecated
-        <code>JWT::PQ::HybridKey</code>, use <code>key.hybrid_algorithm</code>,
-        since its <code>key.algorithm</code> is only the ML-DSA half. Earlier versions of this page showed
+        (<code>"ML-DSA-65-ES256"</code>). Earlier versions of this page showed
         the unsafe form; if you copied it, change it. See
         <a href="https://github.com/marcelopazzo/jwt-pq/security/advisories/GHSA-9w94-vggq-2h3j" rel="noopener" target="_blank">GHSA-9w94-vggq-2h3j</a>.
       </div>

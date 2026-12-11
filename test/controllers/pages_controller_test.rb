@@ -29,15 +29,13 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     assert_no_match "will change to follow", response.body
   end
 
-  test "GET /hybrid covers composite ML-DSA as experimental and deprecates EdDSA+ML-DSA-*" do
+  test "GET /hybrid covers composite ML-DSA as experimental" do
     get "/hybrid"
     %w[ML-DSA-44-ES256 ML-DSA-65-ES256 ML-DSA-65-ES384 ML-DSA-87-ES384 ML-DSA-44-Ed25519].each do |alg|
       assert_match "<code>#{alg}</code>", response.body
     end
     assert_match "JWT::PQ::CompositeKey.generate", response.body
     assert_match "revision&nbsp;07", response.body
-    assert_match "Deprecated: EdDSA+ML-DSA-*", response.body
-    assert_match "MIGRATING.md#from-eddsaml-dsa--to-composite-ml-dsa", response.body
   end
 
   test "GET /quickstart documents thumbprint URIs and stale_if_error" do
@@ -54,10 +52,10 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     assert_no_match "rescue JWT::PQ::Error", response.body
   end
 
-  test "GET /quickstart pins jwt-pq 0.12 and names ed25519 for the deprecated hybrid mode only" do
+  test "GET /quickstart pins jwt-pq 0.12 and points EdDSA+ML-DSA-* users to MIGRATING.md" do
     get "/quickstart"
     assert_match 'gem "jwt-pq", "~&gt; 0.12"', response.body
-    assert_match "only for the deprecated EdDSA+ML-DSA-* hybrid mode\ngem \"ed25519\"", response.body
+    assert_match "MIGRATING.md#from-eddsaml-dsa--to-composite-ml-dsa", response.body
     assert_no_match 'gem "jwt-eddsa"', response.body
     assert_match "Upgrading to 0.12", response.body
     assert_match "JWT::PQ::CompositeKey", response.body
@@ -127,13 +125,12 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     assert_match(/overwrites the private key and its seed in\s+place/, response.body)
   end
 
-  test "GET /security covers composite keys and keeps the deprecated hybrid note short" do
+  test "GET /security covers composite keys" do
     get "/security"
     assert_match "Composite degradation", response.body
     assert_match "is the composite <code>alg</code>", response.body
     assert_match(/drops\s+its ECDSA or Ed25519 key/, response.body)
     assert_match "not strongly unforgeable", response.body
-    assert_match "Deprecated <code>EdDSA+ML-DSA-*</code>", response.body
     assert_no_match "Hybrid degradation", response.body
     assert_no_match "wipes the Ed25519 seed", response.body
   end
@@ -153,11 +150,21 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     assert_match "liboqs&nbsp;0.17.0", response.body
     assert_no_match "i9-9880H", response.body
     assert_match "3.5 to 4.1 times", response.body
-    assert_match "<code>EdDSA+ML-DSA-65</code> (deprecated)", response.body
+    assert_no_match "EdDSA+ML-DSA", response.body
     %w[ML-DSA-44-ES256 ML-DSA-65-ES256 ML-DSA-65-ES384 ML-DSA-87-ES384 ML-DSA-44-Ed25519].each do |alg|
       assert_match "<code>#{alg}</code>", response.body
     end
     assert_match "jwx-go/compsig", response.body
     assert_select ".prose-doc a[href=?]", "/hybrid"
+  end
+
+  test "no page documents the deprecated EdDSA+ML-DSA-* mode" do
+    %w[/ /quickstart /algorithms /hybrid /security /debugger].each do |path|
+      get path
+      assert_no_match "HybridKey", response.body, path
+      assert_no_match "hybrid_algorithm", response.body, path
+      assert_no_match 'gem "ed25519"', response.body, path
+      assert_no_match "pq_alg", response.body, path
+    end
   end
 end

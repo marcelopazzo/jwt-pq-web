@@ -129,9 +129,7 @@ JWT.decode(token, verifier, true, algorithms: [verifier.algorithm])</code></pre>
       string, so it does not verify as a plain <code>ML-DSA-*</code>
       signature. The ECDSA signature is a DER <code>Ecdsa-Sig-Value</code>,
       not the fixed-length <code>r || s</code> of <code>ES256</code>, and
-      jwt-pq rejects any encoding of it that is not strict DER. The header
-      carries the composite <code>alg</code>, with no <code>pq_alg</code>
-      member.
+      jwt-pq rejects any encoding of it that is not strict DER.
     </p>
     <p>
       In the JWK, <code>pub</code> is the ML-DSA public key followed by the
@@ -232,45 +230,5 @@ JWT.decode(token, verifier, true, algorithms: [verifier.algorithm])</code></pre>
         for the tracked-specs table and the compatibility policy.
       </div>
     </div>
-
-    <h2>Deprecated: EdDSA+ML-DSA-*</h2>
-    <p>
-      Before 0.12.0, jwt-pq's hybrid mode was its own format,
-      <code>EdDSA+ML-DSA-{44,65,87}</code> (<code>JWT::PQ::HybridKey</code>):
-      an Ed25519 signature followed by an ML-DSA one over the same signing
-      input, with a <code>pq_alg</code> header. No other library implements
-      it, and it is not an earlier revision of the composite draft. It is
-      deprecated in favor of the composite algorithms:
-    </p>
-    <ul>
-      <li>
-        Existing tokens and keys keep verifying, and the format does not
-        change while it is deprecated.
-      </li>
-      <li>
-        Building a <code>HybridKey</code> prints a deprecation warning once
-        per process. It still needs the <code>ed25519</code> gem, now only
-        for this mode.
-      </li>
-      <li>
-        It will be removed in a later breaking release.
-      </li>
-      <li>
-        It has no JWK form, so this site's debugger cannot verify it. Pin
-        its algorithm with <code>algorithms: [key.hybrid_algorithm]</code>,
-        and do not trust its Ed25519 or ML-DSA key on its own for plain
-        <code>EdDSA</code> or <code>ML-DSA-*</code> tokens.
-      </li>
-    </ul>
-    <p>
-      There is no conversion: the two formats sign different bytes, so move
-      to a new composite key with both accepted for a while.
-      <code>EdDSA+ML-DSA-44</code> maps to <code>ML-DSA-44-Ed25519</code>;
-      for <code>EdDSA+ML-DSA-65</code> and <code>EdDSA+ML-DSA-87</code> the
-      closest composites use ECDSA (<code>ML-DSA-65-ES256</code> or
-      <code>ML-DSA-65-ES384</code>, and <code>ML-DSA-87-ES384</code>). The
-      steps are in
-      <a href="https://github.com/marcelopazzo/jwt-pq/blob/main/MIGRATING.md#from-eddsaml-dsa--to-composite-ml-dsa" rel="noopener" target="_blank">MIGRATING.md</a>.
-    </p>
   </article>
 </section>
