@@ -105,4 +105,18 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     get "/algorithms"
     assert_match "75 NIST ACVP", response.body
   end
+
+  test "GET /algorithms has the 0.12 benchmark and the composite algorithms" do
+    get "/algorithms"
+    assert_match "M4&nbsp;Max", response.body
+    assert_match "liboqs&nbsp;0.17.0", response.body
+    assert_no_match "i9-9880H", response.body
+    assert_match "3.5 to 4.1 times", response.body
+    assert_match "<code>EdDSA+ML-DSA-65</code> (deprecated)", response.body
+    %w[ML-DSA-44-ES256 ML-DSA-65-ES256 ML-DSA-65-ES384 ML-DSA-87-ES384 ML-DSA-44-Ed25519].each do |alg|
+      assert_match "<code>#{alg}</code>", response.body
+    end
+    assert_match "jwx-go/compsig", response.body
+    assert_select ".prose-doc a[href=?]", "/hybrid"
+  end
 end

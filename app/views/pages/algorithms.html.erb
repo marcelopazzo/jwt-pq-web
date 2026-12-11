@@ -63,7 +63,9 @@
     <p>
       Measured with jwt-pq for a 118-byte claims set, whole tokens come to
       3,482&nbsp;bytes (ML-DSA-44), 4,667&nbsp;bytes (ML-DSA-65) and
-      6,425&nbsp;bytes (ML-DSA-87); a hybrid token adds about 120&nbsp;bytes.
+      6,425&nbsp;bytes (ML-DSA-87). A composite token adds the traditional
+      signature and a longer <code>alg</code>: about 95 to 150&nbsp;bytes more
+      than the plain ML-DSA token for the debugger's samples on this site.
       ML-DSA-65 and ML-DSA-87 tokens do not fit in a browser cookie (about
       4,096&nbsp;bytes), and on an 8,192-byte header line an ML-DSA-87 token
       leaves only about 1,700&nbsp;bytes of headroom, roughly 1,300&nbsp;bytes
@@ -79,6 +81,21 @@
       <li><strong>ML-DSA-44</strong> — when signature size matters (constrained clients, cookie-bound tokens) and Category&nbsp;2 fits the threat horizon.</li>
       <li><strong>ML-DSA-87</strong> — when a regulator, compliance framework, or internal policy demands top-tier post-quantum strength (long-lived signed firmware, archival records).</li>
     </ul>
+
+    <h2>Composite ML-DSA (experimental)</h2>
+    <p>
+      Since 0.12.0, jwt-pq also implements the five composite algorithms of
+      <a href="https://datatracker.ietf.org/doc/draft-ietf-jose-pq-composite-sigs/" rel="noopener" target="_blank"><code>draft-ietf-jose-pq-composite-sigs</code></a>
+      revision&nbsp;07, which pair an ML-DSA signature with an ECDSA or
+      Ed25519 one under a single <code>alg</code>:
+      <code>ML-DSA-44-ES256</code>, <code>ML-DSA-65-ES256</code>,
+      <code>ML-DSA-65-ES384</code>, <code>ML-DSA-87-ES384</code> and
+      <code>ML-DSA-44-Ed25519</code>. A token verifies only if both
+      signatures do. The draft is not an RFC yet, so plain
+      <code>ML-DSA-*</code> stays the stable choice. The
+      <%= link_to "Hybrid", hybrid_path %> page covers the composite
+      algorithms: components, sizes, wire format and the rules on key reuse.
+    </p>
 
     <h2>JOSE representation</h2>
     <p>
@@ -116,14 +133,14 @@
 
     <h2>Performance</h2>
     <p>
-      Numbers from <code>bench/verify_throughput.rb</code> on a single
-      thread, Intel&nbsp;Core&nbsp;i9-9880H @ 2.30&nbsp;GHz, macOS,
-      Ruby&nbsp;3.4.6, liboqs&nbsp;0.15.0. Rerun on your target hardware
-      before capacity planning — ML-DSA is ~1-2 orders of magnitude slower
-      than Ed25519. These figures use liboqs, the default backend; with
-      <code>JWT_PQ_BACKEND=openssl</code>, signing is about 3.5 to 4 times
-      slower and verifying about 1.7 times slower (see the README's
-      <a href="https://github.com/marcelopazzo/jwt-pq#performance-by-backend" rel="noopener" target="_blank">performance by backend</a>).
+      <code>JWT.encode</code> and <code>JWT.decode</code>, measured with the
+      gem's <code>bench/sign_throughput.rb</code> and
+      <code>bench/verify_throughput.rb</code> (benchmark-ips) on an Apple
+      M4&nbsp;Max, macOS&nbsp;26, Ruby&nbsp;4.0.10, with the default backend
+      and the bundled liboqs&nbsp;0.17.0, and OpenSSL&nbsp;4.1.0 for the
+      traditional half of the composite algorithms. Single-threaded; each
+      figure is the mean of two runs. Rerun on your target hardware before
+      capacity planning.
     </p>
     <table>
       <thead>
@@ -134,17 +151,39 @@
         </tr>
       </thead>
       <tbody>
-        <tr><td><code>ML-DSA-44</code></td><td>8,026</td><td>11,074</td></tr>
-        <tr><td><code>ML-DSA-65</code></td><td>5,972</td><td>9,339</td></tr>
-        <tr><td><code>ML-DSA-87</code></td><td>4,911</td><td>6,471</td></tr>
-        <tr><td><code>EdDSA+ML-DSA-65</code></td><td>4,695</td><td>3,924</td></tr>
+        <tr><td><code>ML-DSA-44</code></td><td>18,564 (54&nbsp;µs)</td><td>32,445 (31&nbsp;µs)</td></tr>
+        <tr><td><code>ML-DSA-65</code></td><td>12,551 (80&nbsp;µs)</td><td>22,332 (45&nbsp;µs)</td></tr>
+        <tr><td><code>ML-DSA-87</code></td><td>9,101 (110&nbsp;µs)</td><td>14,138 (71&nbsp;µs)</td></tr>
+        <tr><td><code>ML-DSA-44-ES256</code></td><td>14,645 (68&nbsp;µs)</td><td>14,935 (67&nbsp;µs)</td></tr>
+        <tr><td><code>ML-DSA-65-ES256</code></td><td>10,616 (94&nbsp;µs)</td><td>12,169 (82&nbsp;µs)</td></tr>
+        <tr><td><code>ML-DSA-65-ES384</code></td><td>5,503 (182&nbsp;µs)</td><td>3,831 (261&nbsp;µs)</td></tr>
+        <tr><td><code>ML-DSA-87-ES384</code></td><td>4,709 (212&nbsp;µs)</td><td>3,503 (285&nbsp;µs)</td></tr>
+        <tr><td><code>ML-DSA-44-Ed25519</code></td><td>13,875 (72&nbsp;µs)</td><td>13,540 (74&nbsp;µs)</td></tr>
+        <tr><td><code>EdDSA+ML-DSA-65</code> (deprecated)</td><td>10,689 (94&nbsp;µs)</td><td>12,005 (83&nbsp;µs)</td></tr>
       </tbody>
     </table>
+    <p>
+      A composite signature costs its ML-DSA signature plus the traditional
+      one. On this machine P-256 and Ed25519 add about 15 to 20&nbsp;µs to
+      signing and 35 to 45&nbsp;µs to verification; P-384 adds about
+      105&nbsp;µs to signing and 215&nbsp;µs to verification, so the
+      <code>-ES384</code> algorithms verify more slowly than they sign.
+    </p>
+    <p>
+      These figures use liboqs, the default backend. With
+      <code>JWT_PQ_BACKEND=openssl</code> on the same machine, ML-DSA signing
+      is about 3.5 to 4.1 times slower and verifying about 1.6 to 1.7 times
+      slower (see the README's
+      <a href="https://github.com/marcelopazzo/jwt-pq#performance-by-backend" rel="noopener" target="_blank">performance by backend</a>).
+      The backend changes only the ML-DSA half of a composite algorithm; its
+      traditional half uses OpenSSL on both.
+    </p>
 
     <h2>Correctness</h2>
     <ul>
       <li><strong>NIST ACVP known-answer tests.</strong> CI runs the full sigVer KAT subset shipped with liboqs against <code>Key#verify</code> for ML-DSA-44/65/87, covering positive and negative cases, on every push.</li>
-      <li><strong>Cross-language interop.</strong> For ML-DSA-44, ML-DSA-65 and ML-DSA-87, a workflow exchanges whole JWTs with the Node.js <code>jose</code> library in both directions, each side verifying with the other's public JWK and computing the same RFC&nbsp;7638 thumbprint, and both rejecting a tampered payload or a key of another parameter set. It also exchanges raw signatures with <code>dilithium-py</code> in both directions and checks that an exported JWK's <code>pub</code> decodes to a working public key. Since 0.8.0 it also exchanges private JWKs with <code>jose</code> in both directions, each side deriving the same key from the other's seed and signing with it. It runs on every push to <code>main</code>, on every pull request and weekly. SPKI PEMs are not yet checked against a second implementation.</li>
+      <li><strong>Cross-language interop.</strong> For ML-DSA-44, ML-DSA-65 and ML-DSA-87, a workflow exchanges whole JWTs with the Node.js <code>jose</code> library in both directions, each side verifying with the other's public JWK and computing the same RFC&nbsp;7638 thumbprint, and both rejecting a tampered payload or a key of another parameter set. It also exchanges raw signatures with <code>dilithium-py</code> in both directions and checks that an exported JWK's <code>pub</code> decodes to a working public key. Since 0.8.0 it also exchanges private JWKs with <code>jose</code> in both directions, each side deriving the same key from the other's seed and signing with it. It runs on every push to <code>main</code>, on every pull request and weekly. Public and private PEMs are exchanged with OpenSSL in both directions in the test suite, where Ruby's OpenSSL supports ML-DSA.</li>
+      <li><strong>Composite ML-DSA.</strong> The suite runs the five JOSE examples of the draft's Appendix&nbsp;A: the public key and thumbprint derived from each private JWK, the message representative, the signature and the whole JWS. The interop workflow exchanges whole tokens with <a href="https://pkg.go.dev/github.com/jwx-go/compsig/v4" rel="noopener" target="_blank"><code>jwx-go/compsig</code></a>, a Go implementation of revision&nbsp;07, in both directions for all five algorithms, the same way as with <code>jose</code>: matching thumbprints, and a tampered token and a key of another algorithm rejected on both sides. Each side also imports the other's private JWK, writes back the same <code>priv</code> and signs with it.</li>
       <li><strong>RFC&nbsp;9964 example keys.</strong> The RFC&nbsp;7638 thumbprints of the three example public keys in RFC&nbsp;9964 Appendix&nbsp;A.1 are checked against the <code>kid</code> values the RFC publishes, and the three example keys are derived from their seeds.</li>
       <li><strong>Seeded key generation.</strong> <code>Key.from_seed</code> is checked against all 75 NIST ACVP <code>ML-DSA-keyGen-FIPS204</code> vectors, and against OpenSSL where Ruby's OpenSSL supports ML-DSA. Each time liboqs loads, jwt-pq runs one known-answer vector per parameter set and does not use seeded generation if it fails.</li>
     </ul>
