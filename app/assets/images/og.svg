@@ -24,7 +24,7 @@
   <g font-family="'JetBrains Mono', ui-monospace, monospace" fill="#e8e9ec">
     <text x="320" y="260" font-size="42" font-weight="400" letter-spacing="0.24em" fill="#7af5e8" opacity="0.85">JWT &#183; POST-QUANTUM</text>
     <text x="320" y="380" font-size="116" font-weight="600" letter-spacing="-0.02em">jwt-pq</text>
-    <text x="320" y="446" font-size="34" font-weight="400" fill="#b6b9c2">ML-DSA and hybrid EdDSA+ML-DSA</text>
+    <text x="320" y="446" font-size="34" font-weight="400" fill="#b6b9c2">ML-DSA and composite ML-DSA</text>
     <text x="320" y="490" font-size="34" font-weight="400" fill="#b6b9c2">JWT signatures for Ruby.</text>
   </g>
 
