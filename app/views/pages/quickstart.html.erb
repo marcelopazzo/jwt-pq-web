@@ -29,10 +29,12 @@
     </ul>
 
     <h2>Install the gem</h2>
-<pre><code>gem "jwt-pq", "~&gt; 0.11"
-
-# Optional — only if you want the hybrid algorithms
-gem "ed25519"</code></pre>
+<pre><code>gem "jwt-pq", "~&gt; 0.12"</code></pre>
+    <p>
+      The experimental <%= link_to "composite ML-DSA", hybrid_path %>
+      algorithms need no extra gem: their ECDSA or Ed25519 half uses Ruby's
+      <code>openssl</code>.
+    </p>
 
     <p>
       RubyGems and Bundler pick the precompiled gem on its platforms, and it
@@ -250,6 +252,23 @@ full_key = JWT::PQ::Key.from_pem_pair(public_pem: spki, private_pem: pkcs8)</cod
       also accepts a system or <code class="code-inline">OQS_LIB</code>
       liboqs 0.17.0.
     </p>
+    <p>
+      Upgrading to 0.12: nothing changes for ML-DSA keys and tokens. The
+      experimental composite algorithms of
+      <code>draft-ietf-jose-pq-composite-sigs</code>, such as
+      <code class="code-inline">ML-DSA-65-ES256</code>, are new and opt-in
+      (<code class="code-inline">JWT::PQ::CompositeKey</code>). A JWKS member
+      with <code>kty: "AKP"</code> and a composite <code>alg</code> is now
+      imported as a <code>CompositeKey</code> by
+      <code class="code-inline">JWKSet.import</code>,
+      <code class="code-inline">fetch</code> and
+      <code class="code-inline">loader</code>, where it was left out, and
+      <code class="code-inline">JWT::PQ::JWK.import</code> accepts it where
+      it raised. The older <code>EdDSA+ML-DSA-*</code> hybrid format is deprecated
+      and will be removed in a later release;
+      <a href="https://github.com/marcelopazzo/jwt-pq/blob/main/MIGRATING.md#from-eddsaml-dsa--to-composite-ml-dsa" rel="noopener" target="_blank">MIGRATING.md</a>
+      has the steps to move to a composite algorithm.
+    </p>
 
     <p>
       The <code>kid</code> is the RFC&nbsp;7638 thumbprint. Where a URI is
@@ -383,8 +402,9 @@ payload, = JWT.decode(token, nil, true, algorithms: %w[RS256 ML-DSA-65], jwks: j
         from the token's header. The header is attacker-controlled until the
         signature is verified: passing <code>algorithms: [header["alg"]]</code>
         lets a forged token with <code>"alg": "none"</code> and no signature
-        decode successfully. For a <code>JWT::PQ::HybridKey</code>, use
-        <code>key.hybrid_algorithm</code>. Earlier versions of this page showed
+        decode successfully. For a <code>JWT::PQ::CompositeKey</code>,
+        <code>key.algorithm</code> is the composite <code>alg</code>
+        (<code>"ML-DSA-65-ES256"</code>). Earlier versions of this page showed
         the unsafe form; if you copied it, change it. See
         <a href="https://github.com/marcelopazzo/jwt-pq/security/advisories/GHSA-9w94-vggq-2h3j" rel="noopener" target="_blank">GHSA-9w94-vggq-2h3j</a>.
       </div>
@@ -444,8 +464,9 @@ payload, = JWT.decode(token, nil, true, algorithms: %w[RS256 ML-DSA-65], jwks: j
     <h2>Try it live</h2>
     <p>
       The <%= link_to "debugger", debugger_path %> on this site runs the same
-      gem in the same Rails process. Click <em>Load ML-DSA-65</em>, then
-      <em>Verify signature</em>. The token is decoded server-side — there is
+      gem in the same Rails process. Click <em>ML-DSA-65</em> (or a
+      composite algorithm such as <em>ML-DSA-65-ES256</em>) under
+      <em>Load sample</em>, then <em>Verify signature</em>. The token is decoded server-side — there is
       no JavaScript reimplementation.
     </p>
 
@@ -453,7 +474,7 @@ payload, = JWT.decode(token, nil, true, algorithms: %w[RS256 ML-DSA-65], jwks: j
     <ul>
       <li><a href="https://github.com/marcelopazzo/jwt-pq#readme" rel="noopener" target="_blank">README</a> and the <a href="https://docs.jwt-pq.marcelopazzo.com" rel="noopener" target="_blank">API reference</a> — every option, error and edge case this page leaves out.</li>
       <li><%= link_to "Algorithms", algorithms_path %> — ML-DSA-44 / 65 / 87: sizes, NIST levels, which to pick.</li>
-      <li><%= link_to "Hybrid", hybrid_path %> — when EdDSA&nbsp;+&nbsp;ML-DSA beats ML-DSA alone.</li>
+      <li><%= link_to "Hybrid", hybrid_path %> — composite ML-DSA with ECDSA or Ed25519 (experimental), and when it beats ML-DSA alone.</li>
       <li><%= link_to "Security", security_path %> — what the gem guarantees and what it deliberately leaves to your app.</li>
     </ul>
   </article>

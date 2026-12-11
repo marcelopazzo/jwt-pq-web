@@ -1,7 +1,10 @@
 require "test_helper"
 
 class VerifierTest < ActiveSupport::TestCase
-  ALLOWED = %w[ML-DSA-44 ML-DSA-65 ML-DSA-87].freeze
+  ALLOWED = %w[
+    ML-DSA-44 ML-DSA-65 ML-DSA-87
+    ML-DSA-44-ES256 ML-DSA-65-ES256 ML-DSA-65-ES384 ML-DSA-87-ES384 ML-DSA-44-Ed25519
+  ].freeze
 
   test "verifies a good token against a matching JWK" do
     fixture = jwt_pq_fixture(:ml_dsa_65)
@@ -135,5 +138,75 @@ class VerifierTest < ActiveSupport::TestCase
     assert_equal :service_unavailable, result.http_status
     assert_equal "backend_unavailable", result.body[:error]
     refute result.body.key?(:detail)
+  end
+
+  %i[ml_dsa_44_es256 ml_dsa_65_es256 ml_dsa_65_es384 ml_dsa_87_es384 ml_dsa_44_ed25519].each do |alg_sym|
+    test "verifies a composite #{alg_sym} token and reports its thumbprint" do
+      fixture = jwt_pq_fixture(alg_sym)
+      result = Verifier.new(token: fixture[:token], pubkey: JSON.generate(fixture[:jwk]), allowed_algs: ALLOWED).call
+
+      assert result.valid
+      assert_equal :ok, result.http_status
+      assert_equal fixture[:algorithm], result.body[:algorithm]
+      thumbprint = fixture[:jwk][:kid]
+      assert_equal thumbprint, result.body.dig(:key, :thumbprint)
+      assert_equal "urn:ietf:params:oauth:jwk-thumbprint:sha-256:#{thumbprint}",
+        result.body.dig(:key, :thumbprint_uri)
+    end
+  end
+
+  test "returns signature_mismatch for a tampered composite token" do
+    fixture = jwt_pq_fixture(:ml_dsa_44_ed25519)
+    header, _payload, signature = fixture[:token].split(".")
+    forged = Base64.urlsafe_encode64({ sub: "attacker" }.to_json, padding: false)
+
+    result = Verifier.new(
+      token: [ header, forged, signature ].join("."),
+      pubkey: JSON.generate(fixture[:jwk]),
+      allowed_algs: ALLOWED
+    ).call
+
+    assert_equal false, result.valid
+    assert_equal :ok, result.http_status
+    assert_equal "signature_mismatch", result.body[:error]
+  end
+
+  test "returns signature_mismatch for a composite token checked against another composite alg" do
+    fixture = jwt_pq_fixture(:ml_dsa_65_es256)
+    result = Verifier.new(
+      token: fixture[:token],
+      pubkey: JSON.generate(jwt_pq_public_jwk(:ml_dsa_65_es384)),
+      allowed_algs: ALLOWED
+    ).call
+
+    assert_equal false, result.valid
+    assert_equal :ok, result.http_status
+    assert_equal "signature_mismatch", result.body[:error]
+  end
+
+  test "returns signature_mismatch for a composite token checked against its plain ML-DSA counterpart" do
+    fixture = jwt_pq_fixture(:ml_dsa_65_es256)
+    result = Verifier.new(
+      token: fixture[:token],
+      pubkey: JSON.generate(jwt_pq_public_jwk(:ml_dsa_65)),
+      allowed_algs: ALLOWED
+    ).call
+
+    assert_equal false, result.valid
+    assert_equal "signature_mismatch", result.body[:error]
+  end
+
+  test "ignores a pasted composite priv and verifies with the public key only" do
+    fixture = jwt_pq_fixture(:ml_dsa_65_es256)
+    # The right size for ML-DSA-65-ES256 (a 32-byte seed and a 51-byte
+    # ECPrivateKey) but random: importing it would raise, so a valid result
+    # shows it was never imported.
+    other_priv = Base64.urlsafe_encode64(SecureRandom.bytes(83), padding: false)
+    jwk = fixture[:jwk].merge(priv: other_priv)
+
+    result = Verifier.new(token: fixture[:token], pubkey: JSON.generate(jwk), allowed_algs: ALLOWED).call
+
+    assert result.valid
+    assert_equal :ok, result.http_status
   end
 end

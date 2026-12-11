@@ -5,7 +5,7 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     "/" => "Post-quantum JWT for Ruby",
     "/quickstart" => "Quickstart",
     "/algorithms" => "Algorithms",
-    "/hybrid" => "Hybrid EdDSA + ML-DSA",
+    "/hybrid" => "Hybrid: composite ML-DSA",
     "/security" => "Security",
     "/debugger" => "JWT debugger"
   }.freeze
@@ -29,6 +29,15 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     assert_no_match "will change to follow", response.body
   end
 
+  test "GET /hybrid covers composite ML-DSA as experimental" do
+    get "/hybrid"
+    %w[ML-DSA-44-ES256 ML-DSA-65-ES256 ML-DSA-65-ES384 ML-DSA-87-ES384 ML-DSA-44-Ed25519].each do |alg|
+      assert_match "<code>#{alg}</code>", response.body
+    end
+    assert_match "JWT::PQ::CompositeKey.generate", response.body
+    assert_match "revision&nbsp;07", response.body
+  end
+
   test "GET /quickstart documents thumbprint URIs and stale_if_error" do
     get "/quickstart"
     assert_match "jwk_thumbprint_uri", response.body
@@ -43,13 +52,32 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     assert_no_match "rescue JWT::PQ::Error", response.body
   end
 
-  test "install snippets pin jwt-pq 0.11 and name ed25519 for hybrid" do
-    %w[/quickstart /hybrid].each do |path|
+  test "GET /quickstart pins jwt-pq 0.12 and points EdDSA+ML-DSA-* users to MIGRATING.md" do
+    get "/quickstart"
+    assert_match 'gem "jwt-pq", "~&gt; 0.12"', response.body
+    assert_match "MIGRATING.md#from-eddsaml-dsa--to-composite-ml-dsa", response.body
+    assert_no_match 'gem "jwt-eddsa"', response.body
+    assert_match "Upgrading to 0.12", response.body
+    assert_match "JWT::PQ::CompositeKey", response.body
+    assert_no_match "when EdDSA&nbsp;+&nbsp;ML-DSA beats", response.body
+  end
+
+  test "GET /hybrid installs jwt-pq 0.12 with no extra gem" do
+    get "/hybrid"
+    assert_match 'gem "jwt-pq", "~&gt; 0.12"', response.body
+    assert_no_match 'gem "ed25519"', response.body
+    assert_no_match 'gem "jwt-eddsa"', response.body
+  end
+
+  test "home, footer and descriptions name composite ML-DSA, not hybrid EdDSA+ML-DSA" do
+    %w[/ /debugger /quickstart].each do |path|
       get path
-      assert_match 'gem "jwt-pq", "~&gt; 0.11"', response.body, path
-      assert_match 'gem "ed25519"', response.body, path
-      assert_no_match 'gem "jwt-eddsa"', response.body, path
+      assert_match "composite ML-DSA", response.body, path
+      assert_no_match(/hybrid\s+EdDSA/, response.body, path)
+      assert_no_match "&middot; EdDSA+ML-DSA", response.body, path
     end
+    get "/"
+    assert_match "jwx-go/compsig", response.body
   end
 
   test "footer names the jwt-pq version the site runs" do
@@ -97,6 +125,16 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     assert_match(/overwrites the private key and its seed in\s+place/, response.body)
   end
 
+  test "GET /security covers composite keys" do
+    get "/security"
+    assert_match "Composite degradation", response.body
+    assert_match "is the composite <code>alg</code>", response.body
+    assert_match(/drops\s+its ECDSA or Ed25519 key/, response.body)
+    assert_match "not strongly unforgeable", response.body
+    assert_no_match "Hybrid degradation", response.body
+    assert_no_match "wipes the Ed25519 seed", response.body
+  end
+
   test "GET /algorithms and /hybrid no longer report a private-key divergence" do
     %w[/algorithms /hybrid].each do |path|
       get path
@@ -104,5 +142,31 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     end
     get "/algorithms"
     assert_match "75 NIST ACVP", response.body
+  end
+
+  test "GET /algorithms has the 0.12 benchmark and the composite algorithms" do
+    get "/algorithms"
+    assert_match "M4&nbsp;Max", response.body
+    assert_match "liboqs&nbsp;0.17.0", response.body
+    assert_no_match "i9-9880H", response.body
+    assert_match "3.5 to 4.1 times", response.body
+    assert_no_match "EdDSA+ML-DSA", response.body
+    %w[ML-DSA-44-ES256 ML-DSA-65-ES256 ML-DSA-65-ES384 ML-DSA-87-ES384 ML-DSA-44-Ed25519].each do |alg|
+      assert_match "<code>#{alg}</code>", response.body
+    end
+    assert_match "jwx-go/compsig", response.body
+    assert_select ".prose-doc a[href=?]", "/hybrid"
+  end
+
+  test "no page documents the deprecated EdDSA+ML-DSA-* mode" do
+    %w[/ /quickstart /algorithms /hybrid /security /debugger].each do |path|
+      get path
+      assert_no_match "HybridKey", response.body, path
+      assert_no_match "hybrid_algorithm", response.body, path
+      assert_no_match 'gem "ed25519"', response.body, path
+      assert_no_match "pq_alg", response.body, path
+      # /quickstart keeps one pointer to MIGRATING.md in its 0.12 upgrade note.
+      assert_no_match "EdDSA+ML-DSA", response.body, path unless path == "/quickstart"
+    end
   end
 end

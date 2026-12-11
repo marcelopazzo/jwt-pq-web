@@ -8,7 +8,5 @@ class SamplesController < ApplicationController
     end
 
     render json: sample
-  rescue NotImplementedError => e
-    render json: { error: "not_implemented", detail: e.message }, status: :not_implemented
   end
 end

@@ -42,8 +42,11 @@ export default class extends Controller {
   }
 
   async loadSample(event) {
-    const alg = event.currentTarget.dataset.sample
-    this.#setBusy(`Fetching ${alg.replace("_", "-").toUpperCase()} sample...`)
+    const button = event.currentTarget
+    const alg = button.dataset.sample
+    // Each button is labelled with its JOSE alg name, which the sample id
+    // only approximates (ml_dsa_65 is ML-DSA-65).
+    this.#setBusy(`Fetching ${button.textContent.trim()} sample...`)
     try {
       const res = await fetch(`${this.samplesUrlValue}/${alg}`)
       if (!res.ok) throw new Error(`HTTP ${res.status}`)

@@ -1,5 +1,5 @@
 <% content_for :title, "jwt-pq" %>
-<% content_for :description, "Post-quantum JWT signatures for Ruby. ML-DSA (FIPS 204) and hybrid EdDSA+ML-DSA, verified server-side against the real gem." %>
+<% content_for :description, "Post-quantum JWT signatures for Ruby. ML-DSA (FIPS 204) and experimental composite ML-DSA, verified server-side against the real gem." %>
 
 <section class="page page--home">
   <div class="hero">
@@ -13,8 +13,8 @@
         for Ruby.
       </h1>
       <p class="hero__lede reveal reveal-3">
-        <strong>jwt-pq</strong> adds ML-DSA (FIPS&nbsp;204) and hybrid
-        EdDSA&nbsp;+&nbsp;ML-DSA signatures to the
+        <strong>jwt-pq</strong> adds ML-DSA (FIPS&nbsp;204) and experimental
+        composite ML-DSA signatures to the
         <a href="https://github.com/jwt/ruby-jwt" rel="noopener">ruby-jwt</a>
         ecosystem. Drop-in with <code class="code-inline">JWT.encode</code>
         and <code class="code-inline">JWT.decode</code>, ML-DSA keys in
@@ -45,7 +45,7 @@
       </div>
       <div class="fact">
         <span class="fact__key">Hybrid</span>
-        <span class="fact__val">EdDSA&nbsp;+&nbsp;ML-DSA</span>
+        <span class="fact__val">Composite ML-DSA + ECDSA&nbsp;/&nbsp;Ed25519</span>
       </div>
       <div class="fact">
         <span class="fact__key">Key type</span>
@@ -116,12 +116,14 @@ header["alg"]  # =&gt; "ML-DSA-65"</code></pre>
         <span class="feature__index">02</span>
         <h3 class="feature__title">Hybrid, if you need it</h3>
         <p class="feature__body">
-          <code class="code-inline">EdDSA+ML-DSA-{44,65,87}</code> concatenates
-          an Ed25519 signature with an ML-DSA one. Both must verify. Break
-          one algorithm, the token still holds.
+          Experimental composite ML-DSA, such as
+          <code class="code-inline">ML-DSA-65-ES256</code>, pairs an ML-DSA
+          signature with an ECDSA or Ed25519 one under one
+          <code class="code-inline">alg</code>. Both must verify. Break one
+          algorithm, the token still holds.
         </p>
         <%= link_to hybrid_path, class: "feature__link" do %>
-          Hybrid details <span aria-hidden="true">→</span>
+          Composite details <span aria-hidden="true">→</span>
         <% end %>
       </article>
 
@@ -164,7 +166,9 @@ header["alg"]  # =&gt; "ML-DSA-65"</code></pre>
           vectors against <code class="code-inline">Key.from_seed</code>, for
           all three parameter sets, every push — plus cross-interop with the Node.js
           <code class="code-inline">jose</code> library and
-          <code class="code-inline">dilithium-py</code>.
+          <code class="code-inline">dilithium-py</code>. Composite ML-DSA is
+          checked against the draft's own examples and exchanged with the Go
+          <code class="code-inline">jwx-go/compsig</code>.
         </p>
         <a href="https://github.com/marcelopazzo/jwt-pq/actions/workflows/interop.yml" class="feature__link" rel="noopener" target="_blank">
           Interop workflow <span aria-hidden="true">↗</span>

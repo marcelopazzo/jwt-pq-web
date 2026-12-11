@@ -2,7 +2,7 @@
 <html lang="en" class="h-full">
   <head>
     <% page_title       = content_for?(:title) ? "#{yield(:title)} — Post-quantum JWT for Ruby" : "jwt-pq — Post-quantum JWT for Ruby" %>
-    <% page_description = content_for?(:description) ? yield(:description) : "Post-quantum JWT signatures for Ruby. ML-DSA (FIPS 204) and hybrid EdDSA+ML-DSA, verified server-side against the real gem." %>
+    <% page_description = content_for?(:description) ? yield(:description) : "Post-quantum JWT signatures for Ruby. ML-DSA (FIPS 204) and experimental composite ML-DSA, verified server-side against the real gem." %>
     <% canonical_url    = "https://jwt-pq.marcelopazzo.com#{request.path}" %>
     <% og_image_url     = "https://jwt-pq.marcelopazzo.com/og.png" %>
 

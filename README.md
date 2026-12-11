@@ -46,8 +46,9 @@ bundle exec brakeman --no-pager
 - `GET /quickstart` `GET /algorithms` `GET /hybrid` `GET /security` `GET /debugger`
 - `POST /verify` — accepts `{ token, pubkey }`, runs `jwt-pq` server-side,
   returns `{ valid, algorithm, header, payload }` or `{ valid: false, error }`
-- `GET /samples/:id` — returns a freshly signed ML-DSA sample token and
-  its public JWK (for the debugger "Load sample" buttons)
+- `GET /samples/:id` — returns a freshly signed ML-DSA or composite
+  ML-DSA sample token and its public JWK (for the debugger "Load sample"
+  buttons), e.g. `/samples/ml_dsa_65` or `/samples/ml_dsa_65_es256`
 - `GET /.well-known/jwks.json` — stable public JWKS (ML-DSA-65) for
   integration testing
 - `GET /up` — health check; loads jwt-pq's ML-DSA backend and returns 503

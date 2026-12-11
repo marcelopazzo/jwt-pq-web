@@ -11,7 +11,7 @@ module ActiveSupport
       token_path = Rails.root.join("test/fixtures", "#{alg_sym}.token")
       jwk = ::JSON.parse(File.read(jwk_path), symbolize_names: true)
       token = File.read(token_path).strip
-      { jwk: jwk, token: token, algorithm: alg_sym.to_s.upcase.tr("_", "-") }
+      { jwk: jwk, token: token, algorithm: jwk.fetch(:alg) }
     end
 
     def jwt_pq_public_jwk(alg_sym)

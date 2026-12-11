@@ -145,23 +145,23 @@ GEM
     json (2.21.2)
     jwt (3.2.0)
       base64
-    jwt-pq (0.11.0)
+    jwt-pq (0.12.0)
       ffi (~> 1.15)
       jwt (~> 3.2)
       rake (~> 13.0)
-    jwt-pq (0.11.0-aarch64-linux-gnu)
+    jwt-pq (0.12.0-aarch64-linux-gnu)
       ffi (~> 1.15)
       jwt (~> 3.2)
-    jwt-pq (0.11.0-aarch64-linux-musl)
+    jwt-pq (0.12.0-aarch64-linux-musl)
       ffi (~> 1.15)
       jwt (~> 3.2)
-    jwt-pq (0.11.0-arm64-darwin)
+    jwt-pq (0.12.0-arm64-darwin)
       ffi (~> 1.15)
       jwt (~> 3.2)
-    jwt-pq (0.11.0-x86_64-linux-gnu)
+    jwt-pq (0.12.0-x86_64-linux-gnu)
       ffi (~> 1.15)
       jwt (~> 3.2)
-    jwt-pq (0.11.0-x86_64-linux-musl)
+    jwt-pq (0.12.0-x86_64-linux-musl)
       ffi (~> 1.15)
       jwt (~> 3.2)
     kamal (2.12.0)
@@ -420,10 +420,9 @@ DEPENDENCIES
   bundler-audit
   capybara
   debug
-  ed25519 (~> 1.4)
   importmap-rails
   jbuilder
-  jwt-pq (~> 0.11)
+  jwt-pq (~> 0.12)
   kamal
   propshaft
   puma (>= 5.0)
@@ -493,12 +492,12 @@ CHECKSUMS
   jbuilder (2.15.1) sha256=2430bec28fb0cebacb5875b1009cf9d8bc3c303ccb810c4c8b062a4b51457637
   json (2.21.2) sha256=1f1d3b7cf2b3ba1a69beca0bb6db13d5438b80bff3cd54cdaaa620b9b07c1c6a
   jwt (3.2.0) sha256=5419b1fe37b1da0982bd07051f573a8b8789ab724c2aa7e785e4784a3ed217d7
-  jwt-pq (0.11.0) sha256=e42104b33d6bcc907f66edec826caf3235fadb5b7d6c8e462196be39bcdff840
-  jwt-pq (0.11.0-aarch64-linux-gnu) sha256=d4b2405e7ea0e760aabf806ae142fbbc229e5447af967bf0928fe0e88d426ba1
-  jwt-pq (0.11.0-aarch64-linux-musl) sha256=588f4eec0fc1e7364f9540f2d2cf88ec93eeba947cf33602c0dc392bb708484d
-  jwt-pq (0.11.0-arm64-darwin) sha256=e7f7f7e0b7d992016f30659eb5b2414f1e5161c852e863cdc2cf0b73f77b1daa
-  jwt-pq (0.11.0-x86_64-linux-gnu) sha256=9e4ac5648a782d612801e903b748946936c440ba480a46050fb30838e35271db
-  jwt-pq (0.11.0-x86_64-linux-musl) sha256=312a164b29108e63689e5e1fd6e742ccf450d09483c052b5b15ec4f92a3a1b79
+  jwt-pq (0.12.0) sha256=f12272c5d25a0beb2a72c03a01797f0eeebcbd0d3ca5d1a5e3d604f13d6ad0ca
+  jwt-pq (0.12.0-aarch64-linux-gnu) sha256=403828289ad26ce096ed75cf6d4e4211451eb53ba66094ba9f18d6dce4b82326
+  jwt-pq (0.12.0-aarch64-linux-musl) sha256=6d01da665121d265aa82cbebee0b8716551401cfe446b1ff87bfec074605269f
+  jwt-pq (0.12.0-arm64-darwin) sha256=4de1c8ef5374d63ec5000b922521e73fa60018ac6e6df030add5a1c6f7487327
+  jwt-pq (0.12.0-x86_64-linux-gnu) sha256=54c28206e3c261a689c8bc5972e28a18eb5d78d6f3962ef4b7eb2200e87c3b32
+  jwt-pq (0.12.0-x86_64-linux-musl) sha256=682ad27d5f6e04628a1333498641cd54efe62d142b97d44ef35fa408bb632000
   kamal (2.12.0) sha256=c51d1ab085e515470f98d0c0f043637122b5ebf76e8b610cb1fbbed0b7f9b8fa
   language_server-protocol (3.17.0.5) sha256=fd1e39a51a28bf3eec959379985a72e296e9f9acfce46f6a79d31ca8760803cc
   lint_roller (1.1.0) sha256=2c0c845b632a7d172cb849cc90c1bce937a28c5c8ccccb50dfd46a485003cc87

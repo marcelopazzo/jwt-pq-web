@@ -25,7 +25,9 @@
         to resist both classical and quantum adversaries at NIST levels
         2, 3, and 5. jwt-pq delegates every cryptographic primitive to
         liboqs, or to OpenSSL&nbsp;3.5+ with
-        <code>JWT_PQ_BACKEND=openssl</code> — it does not reimplement crypto.
+        <code>JWT_PQ_BACKEND=openssl</code>, and the ECDSA and Ed25519 halves
+        of composite signatures to Ruby's <code>openssl</code> — it does not
+        reimplement crypto.
       </li>
       <li>
         <strong>Algorithm confusion.</strong> Decoding requires an explicit
@@ -34,7 +36,10 @@
         runs. Since 0.6.2, a key also verifies only under its own parameter
         set: a token labelled <code>ML-DSA-44</code> does not verify against
         an ML-DSA-65 key, so a token cannot claim a parameter set it did not
-        use.
+        use. Likewise a composite key verifies only under its own composite
+        <code>alg</code>: an <code>ML-DSA-65-ES256</code> token does not
+        verify against an <code>ML-DSA-65-ES384</code> or plain
+        <code>ML-DSA-65</code> key.
       </li>
       <li>
         <strong>Imported private keys must hang together.</strong> A private
@@ -53,11 +58,13 @@
         <code>Key#destroy!</code> overwrites the private key and its seed in
         place; since 0.8.0 it no longer leaves the old bytes in freed memory.
         A finalizer clears the native buffer and the seed if a key is
-        garbage-collected without <code>destroy!</code>, so call it. For
-        hybrid keys, <code>destroy!</code> also wipes the Ed25519 seed and
-        keypair. On liboqs the key is zeroed at once; with the OpenSSL
-        backend, <code>destroy!</code> drops jwt-pq's reference and OpenSSL
-        clears its copy when that object is garbage-collected. Wiping is best
+        garbage-collected without <code>destroy!</code>, so call it. On
+        liboqs the key is zeroed at once; with the OpenSSL backend,
+        <code>destroy!</code> drops jwt-pq's reference and OpenSSL clears its
+        copy when that object is garbage-collected. A composite key's
+        <code>destroy!</code> handles its ML-DSA half the same way, and drops
+        its ECDSA or Ed25519 key, which lives inside OpenSSL on both backends
+        and is cleared when that object is garbage-collected. Wiping is best
         effort in Ruby: it cannot reach copies your application holds (a JWK
         hash, a PEM string, the value <code>Key#seed</code> returned), frozen
         strings, or memory written to swap or a core dump. Keys cannot be
@@ -78,14 +85,23 @@
         <code>kid</code>.
       </li>
       <li>
-        <strong>Hybrid degradation.</strong> In hybrid mode, both the
-        Ed25519 and ML-DSA halves must verify. A break in either algorithm
-        alone still leaves the token authenticated. That only holds if the
-        component keys are used for hybrid tokens alone: a verifier that
-        also trusts the Ed25519 or ML-DSA key of a <code>HybridKey</code>
-        for plain <code>EdDSA</code> or <code>ML-DSA-*</code> tokens loses the
-        protection of the other algorithm. Never publish component keys in a
-        JWKS.
+        <strong>Composite degradation.</strong> With the experimental
+        composite algorithms (<code>ML-DSA-65-ES256</code> and the others of
+        <code>draft-ietf-jose-pq-composite-sigs</code> revision&nbsp;07), the
+        ML-DSA and the ECDSA or Ed25519 signature must both verify, and both
+        are always checked. A break in either algorithm alone still leaves
+        the token authenticated. Each component signs a message
+        representative bound to the algorithm, and the ML-DSA component uses
+        the algorithm's label as its context string, so it does not verify
+        as a plain <code>ML-DSA-*</code> signature. The traditional component
+        still verifies as a plain <code>ES256</code>, <code>ES384</code> or
+        <code>EdDSA</code> signature over that representative, so the
+        component keys must be used nowhere else:
+        <code>CompositeKey.generate</code> makes both new and does not expose
+        them, and a private composite JWK you import is trusted to follow
+        that rule. jwt-pq rejects ECDSA encodings that are not the exact form
+        the draft requires (non-minimal DER signatures, other
+        <code>ECPrivateKey</code> forms, compressed points).
       </li>
       <li>
         <strong>Remote JWKS hardening.</strong>
@@ -135,10 +151,7 @@
         algorithm that is not a Symbol or String raises
         <code>JWT::PQ::UnsupportedAlgorithmError</code>, and key bytes that
         are not a String raise <code>JWT::PQ::KeyError</code>, instead of a
-        <code>NoMethodError</code>. <code>HybridKey.new</code> raises
-        <code>KeyError</code> when <code>ml_dsa:</code> is not a
-        <code>JWT::PQ::Key</code>, instead of failing at the first sign or
-        verify.
+        <code>NoMethodError</code>.
       </li>
     </ul>
 
@@ -158,6 +171,13 @@
       <li>
         <strong>Authorization.</strong> A valid signature proves origin and
         integrity, not that the bearer is permitted to perform an action.
+      </li>
+      <li>
+        <strong>Unique composite signatures.</strong> The ECDSA composite
+        algorithms are not strongly unforgeable, since ECDSA signatures are
+        malleable. Do not use a composite signature value, or a hash of the
+        token, as a unique identifier: use a signed claim such as
+        <code>jti</code>.
       </li>
       <li>
         <strong>Clock skew.</strong> jwt-pq inherits ruby-jwt's
@@ -186,14 +206,14 @@
 
     <h2>Operational guidance</h2>
     <ul>
-      <li>Call <code>Key#destroy!</code> when a key is no longer needed — especially in long-running processes where the buffer would otherwise sit in memory indefinitely.</li>
+      <li>Call <code>destroy!</code> on a <code>Key</code> or <code>CompositeKey</code> when it is no longer needed — especially in long-running processes where the buffer would otherwise sit in memory indefinitely.</li>
       <li>Store a seed with the same care as a private key, and never use the same 32&nbsp;bytes as the seed of two keys.</li>
       <li>Build a <code>JWT::JWK::Set</code> only from keys you trust: it imports whatever a document contains, <code>priv</code> included. For a remote JWKS, use <code>JWKSet.loader</code> or <code>JWKSet.fetch</code>.</li>
       <li>Use <code>JWKSet.loader</code> (or <code>JWKSet.fetch</code>, to look keys up yourself) rather than hand-rolled HTTP for remote JWKS. The defaults are deliberately conservative; raise the limits only after you understand them. If you opt in to <code>stale_if_error:</code>, keep the window short: a key the issuer removed stays trusted until it ends.</li>
       <li>Around a decode that uses a remote JWKS, rescue <code>JWT::PQ::JWKSFetchError</code> and <code>JWT::PQ::KeyError</code>, not <code>JWT::PQ::Error</code>: the broader class also catches <code>JWT::PQ::BackendError</code>, and a backend that cannot run on the host should surface as an error, not as rejected tokens. The migration guide shipped with 0.8.0 rescued <code>JWT::PQ::Error</code>; if you copied it, narrow the <code>rescue</code>.</li>
       <li>After your PQ migration is complete, pass <code>strict: true</code> to <code>JWKSet.import</code> / <code>JWKSet.fetch</code> so unexpected non-AKP keys in a JWKS raise instead of being silently skipped (for <code>JWKSet.loader</code>, <code>strict: true</code> applies to <code>AKP</code> members only).</li>
       <li>Publish <code>kid</code> on every token (<code>JWT.encode(payload, key, alg, { kid: key.jwk_thumbprint })</code>) so verifiers can select the right key during rotation.</li>
-      <li>Pin the <code>algorithms:</code> array on the verifier side, from the key you resolved (<code>key.algorithm</code>, or <code>key.hybrid_algorithm</code> for a hybrid key) or from your own configuration. Never build it from the token header: <code>algorithms: [header["alg"]]</code> lets a forged <code>"alg": "none"</code> token through (<a href="https://github.com/marcelopazzo/jwt-pq/security/advisories/GHSA-9w94-vggq-2h3j" rel="noopener" target="_blank">GHSA-9w94-vggq-2h3j</a>).</li>
+      <li>Pin the <code>algorithms:</code> array on the verifier side, from the key you resolved (<code>key.algorithm</code>, which for a <code>JWT::PQ::CompositeKey</code> is the composite <code>alg</code>) or from your own configuration. Never build it from the token header: <code>algorithms: [header["alg"]]</code> lets a forged <code>"alg": "none"</code> token through (<a href="https://github.com/marcelopazzo/jwt-pq/security/advisories/GHSA-9w94-vggq-2h3j" rel="noopener" target="_blank">GHSA-9w94-vggq-2h3j</a>).</li>
     </ul>
 
     <h2>Reporting a vulnerability</h2>
