@@ -70,6 +70,17 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     assert_no_match 'gem "jwt-eddsa"', response.body
   end
 
+  test "home, footer and descriptions name composite ML-DSA, not hybrid EdDSA+ML-DSA" do
+    %w[/ /debugger /quickstart].each do |path|
+      get path
+      assert_match "composite ML-DSA", response.body, path
+      assert_no_match(/hybrid\s+EdDSA/, response.body, path)
+      assert_no_match "&middot; EdDSA+ML-DSA", response.body, path
+    end
+    get "/"
+    assert_match "jwx-go/compsig", response.body
+  end
+
   test "footer names the jwt-pq version the site runs" do
     get "/"
     assert_match "jwt-pq #{JWT::PQ::VERSION}", response.body
