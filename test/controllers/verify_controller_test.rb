@@ -115,17 +115,20 @@ class VerifyControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "deprecated EdDSA+ML-DSA-* token returns 422 disallowed_algorithm" do
-    hybrid_key = JWT::PQ::HybridKey.generate(:ml_dsa_65)
-    token = JWT.encode({ sub: "x" }, hybrid_key, "EdDSA+ML-DSA-65")
-    # The closest JWK there is: the hybrid key's ML-DSA half.
-    pubkey = JSON.generate(JWT::PQ::JWK.new(hybrid_key.ml_dsa_key).export)
+    key = JWT::PQ::Key.generate(:ml_dsa_65)
+    # A token whose header names the old hybrid alg; its signature is never checked.
+    segments = [ { alg: "EdDSA+ML-DSA-65", typ: "JWT" }, { sub: "x" } ].map do |part|
+      [ JSON.generate(part) ].pack("m0").tr("+/", "-_").delete("=")
+    end
+    token = [ *segments, "A" * 86 ].join(".")
+    pubkey = JSON.generate(JWT::PQ::JWK.new(key).export)
 
     post verify_url, params: { token: token, pubkey: pubkey }, as: :json
 
     assert_response :unprocessable_entity
     assert_equal "disallowed_algorithm", JSON.parse(response.body)["error"]
   ensure
-    hybrid_key&.destroy!
+    key&.destroy!
   end
 
   test "oversized token returns 413" do
