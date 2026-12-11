@@ -165,6 +165,8 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
       assert_no_match "hybrid_algorithm", response.body, path
       assert_no_match 'gem "ed25519"', response.body, path
       assert_no_match "pq_alg", response.body, path
+      # /quickstart keeps one pointer to MIGRATING.md in its 0.12 upgrade note.
+      assert_no_match "EdDSA+ML-DSA", response.body, path unless path == "/quickstart"
     end
   end
 end
