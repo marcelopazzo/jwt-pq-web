@@ -126,6 +126,17 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     assert_match(/overwrites the private key and its seed in\s+place/, response.body)
   end
 
+  test "GET /security covers composite keys and keeps the deprecated hybrid note short" do
+    get "/security"
+    assert_match "Composite degradation", response.body
+    assert_match "is the composite <code>alg</code>", response.body
+    assert_match(/drops\s+its ECDSA or Ed25519 key/, response.body)
+    assert_match "not strongly unforgeable", response.body
+    assert_match "Deprecated <code>EdDSA+ML-DSA-*</code>", response.body
+    assert_no_match "Hybrid degradation", response.body
+    assert_no_match "wipes the Ed25519 seed", response.body
+  end
+
   test "GET /algorithms and /hybrid no longer report a private-key divergence" do
     %w[/algorithms /hybrid].each do |path|
       get path
