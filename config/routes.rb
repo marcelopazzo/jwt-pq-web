@@ -9,7 +9,8 @@ Rails.application.routes.draw do
 
   post "verify", to: "verify#create"
 
-  resources :samples, only: :show, constraints: { id: /ml_dsa_(44|65|87)|hybrid_ml_dsa_(44|65|87)/ }
+  resources :samples, only: :show,
+    constraints: { id: /ml_dsa_(44|65|87)|ml_dsa_(44|65)_es256|ml_dsa_(65|87)_es384|ml_dsa_44_ed25519/ }
 
   get "/.well-known/jwks.json", to: "jwks#show", as: :jwks
 

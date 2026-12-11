@@ -15,9 +15,10 @@
         <span class="text-display-italic">the real gem.</span>
       </h2>
       <p class="debugger__sub">
-        Paste an <code class="code-inline">alg: ML-DSA-*</code> or
-        <code class="code-inline">alg: EdDSA+ML-DSA-*</code> token plus its
-        public JWK. Rails hands both to <code class="code-inline">JWT::PQ::JWK.import</code>
+        Paste an <code class="code-inline">alg: ML-DSA-*</code> token, or one
+        signed with an experimental composite algorithm such as
+        <code class="code-inline">ML-DSA-65-ES256</code>, plus its public JWK.
+        Rails hands both to <code class="code-inline">JWT::PQ::JWK.import</code>
         and <code class="code-inline">JWT.decode</code>, then renders whatever
         the gem returns. No JavaScript crypto. No mock. Only the public key
         is used: a <code class="code-inline">priv</code> member is dropped
@@ -32,6 +33,11 @@
         <button type="button" class="btn btn-ghost" data-action="debugger#loadSample" data-sample="ml_dsa_44">ML-DSA-44</button>
         <button type="button" class="btn btn-ghost" data-action="debugger#loadSample" data-sample="ml_dsa_65">ML-DSA-65</button>
         <button type="button" class="btn btn-ghost" data-action="debugger#loadSample" data-sample="ml_dsa_87">ML-DSA-87</button>
+        <button type="button" class="btn btn-ghost" data-action="debugger#loadSample" data-sample="ml_dsa_44_es256">ML-DSA-44-ES256</button>
+        <button type="button" class="btn btn-ghost" data-action="debugger#loadSample" data-sample="ml_dsa_65_es256">ML-DSA-65-ES256</button>
+        <button type="button" class="btn btn-ghost" data-action="debugger#loadSample" data-sample="ml_dsa_65_es384">ML-DSA-65-ES384</button>
+        <button type="button" class="btn btn-ghost" data-action="debugger#loadSample" data-sample="ml_dsa_87_es384">ML-DSA-87-ES384</button>
+        <button type="button" class="btn btn-ghost" data-action="debugger#loadSample" data-sample="ml_dsa_44_ed25519">ML-DSA-44-Ed25519</button>
       </div>
     </div>
   </header>

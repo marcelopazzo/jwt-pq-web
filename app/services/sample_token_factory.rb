@@ -1,40 +1,48 @@
-# Generates an ephemeral ML-DSA keypair, signs a non-expiring demo payload,
-# and returns the matching public JWK so adopters can paste both into the
-# debugger and see a successful verification.
+# Generates an ephemeral key, signs a non-expiring demo payload, and returns
+# the matching public JWK so adopters can paste both into the debugger and
+# see a successful verification.
 #
-# Hybrid samples are intentionally deferred until jwt-pq ships a canonical
-# hybrid JWK export format. As of jwt-pq 0.8.0 it has none: JWK export
-# covers ML-DSA keys only.
+# A sample id is the JOSE `alg` in lower case with underscores: `ml_dsa_65`
+# for ML-DSA-65, `ml_dsa_65_es256` for the composite ML-DSA-65-ES256. The
+# composite algorithms (draft-ietf-jose-pq-composite-sigs, experimental since
+# jwt-pq 0.12.0) use `JWT::PQ::CompositeKey`, which exports as an `AKP` JWK
+# through `JWT::PQ::JWK` like an ML-DSA key. The deprecated `EdDSA+ML-DSA-*`
+# hybrid has no JWK form, so it has no sample.
 class SampleTokenFactory
-  HYBRID_PREFIX = "hybrid_"
+  ALGORITHMS = {
+    "ml_dsa_44" => "ML-DSA-44",
+    "ml_dsa_65" => "ML-DSA-65",
+    "ml_dsa_87" => "ML-DSA-87",
+    "ml_dsa_44_es256" => "ML-DSA-44-ES256",
+    "ml_dsa_65_es256" => "ML-DSA-65-ES256",
+    "ml_dsa_65_es384" => "ML-DSA-65-ES384",
+    "ml_dsa_87_es384" => "ML-DSA-87-ES384",
+    "ml_dsa_44_ed25519" => "ML-DSA-44-Ed25519"
+  }.freeze
 
   def initialize(alg_id)
-    @alg_id = alg_id.to_s
-  end
-
-  def call
-    if @alg_id.start_with?(HYBRID_PREFIX)
-      build_hybrid
-    else
-      build_ml_dsa
+    @alg = ALGORITHMS.fetch(alg_id.to_s) do
+      raise ArgumentError, "Unknown sample id: #{alg_id.inspect}"
     end
   end
 
-  private
-
-  def build_ml_dsa
-    sym = @alg_id.to_sym
-    key = JWT::PQ::Key.generate(sym)
-    alg = sym.to_s.upcase.tr("_", "-")
-    token = JWT.encode(sample_payload, key, alg)
+  def call
+    key = generate_key
+    token = JWT.encode(sample_payload, key, @alg)
     jwk = JWT::PQ::JWK.new(key).export
-    { token: token, jwk: jwk, algorithm: alg }
+    { token: token, jwk: jwk, algorithm: @alg }
   ensure
     key&.destroy!
   end
 
-  def build_hybrid
-    raise NotImplementedError, "Hybrid JWK export pending gem support"
+  private
+
+  def generate_key
+    if JWT::PQ::CompositeKey::ALGORITHMS.include?(@alg)
+      JWT::PQ::CompositeKey.generate(@alg)
+    else
+      JWT::PQ::Key.generate(@alg)
+    end
   end
 
   def sample_payload
