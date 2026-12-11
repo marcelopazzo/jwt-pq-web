@@ -5,7 +5,7 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     "/" => "Post-quantum JWT for Ruby",
     "/quickstart" => "Quickstart",
     "/algorithms" => "Algorithms",
-    "/hybrid" => "Hybrid EdDSA + ML-DSA",
+    "/hybrid" => "Hybrid: composite ML-DSA",
     "/security" => "Security",
     "/debugger" => "JWT debugger"
   }.freeze
@@ -29,6 +29,17 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     assert_no_match "will change to follow", response.body
   end
 
+  test "GET /hybrid covers composite ML-DSA as experimental and deprecates EdDSA+ML-DSA-*" do
+    get "/hybrid"
+    %w[ML-DSA-44-ES256 ML-DSA-65-ES256 ML-DSA-65-ES384 ML-DSA-87-ES384 ML-DSA-44-Ed25519].each do |alg|
+      assert_match "<code>#{alg}</code>", response.body
+    end
+    assert_match "JWT::PQ::CompositeKey.generate", response.body
+    assert_match "revision&nbsp;07", response.body
+    assert_match "Deprecated: EdDSA+ML-DSA-*", response.body
+    assert_match "MIGRATING.md#from-eddsaml-dsa--to-composite-ml-dsa", response.body
+  end
+
   test "GET /quickstart documents thumbprint URIs and stale_if_error" do
     get "/quickstart"
     assert_match "jwk_thumbprint_uri", response.body
@@ -44,12 +55,19 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "install snippets pin jwt-pq 0.11 and name ed25519 for hybrid" do
-    %w[/quickstart /hybrid].each do |path|
+    %w[/quickstart].each do |path|
       get path
       assert_match 'gem "jwt-pq", "~&gt; 0.11"', response.body, path
       assert_match 'gem "ed25519"', response.body, path
       assert_no_match 'gem "jwt-eddsa"', response.body, path
     end
+  end
+
+  test "GET /hybrid installs jwt-pq 0.12 with no extra gem" do
+    get "/hybrid"
+    assert_match 'gem "jwt-pq", "~&gt; 0.12"', response.body
+    assert_no_match 'gem "ed25519"', response.body
+    assert_no_match 'gem "jwt-eddsa"', response.body
   end
 
   test "footer names the jwt-pq version the site runs" do
