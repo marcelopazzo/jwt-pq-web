@@ -6,8 +6,7 @@
 # for ML-DSA-65, `ml_dsa_65_es256` for the composite ML-DSA-65-ES256. The
 # composite algorithms (draft-ietf-jose-pq-composite-sigs, experimental since
 # jwt-pq 0.12.0) use `JWT::PQ::CompositeKey`, which exports as an `AKP` JWK
-# through `JWT::PQ::JWK` like an ML-DSA key. The deprecated `EdDSA+ML-DSA-*`
-# hybrid has no JWK form, so it has no sample.
+# through `JWT::PQ::JWK` like an ML-DSA key.
 class SampleTokenFactory
   ALGORITHMS = {
     "ml_dsa_44" => "ML-DSA-44",
