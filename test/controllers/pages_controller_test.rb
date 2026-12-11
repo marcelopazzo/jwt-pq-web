@@ -54,13 +54,14 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     assert_no_match "rescue JWT::PQ::Error", response.body
   end
 
-  test "install snippets pin jwt-pq 0.11 and name ed25519 for hybrid" do
-    %w[/quickstart].each do |path|
-      get path
-      assert_match 'gem "jwt-pq", "~&gt; 0.11"', response.body, path
-      assert_match 'gem "ed25519"', response.body, path
-      assert_no_match 'gem "jwt-eddsa"', response.body, path
-    end
+  test "GET /quickstart pins jwt-pq 0.12 and names ed25519 for the deprecated hybrid mode only" do
+    get "/quickstart"
+    assert_match 'gem "jwt-pq", "~&gt; 0.12"', response.body
+    assert_match "only for the deprecated EdDSA+ML-DSA-* hybrid mode\ngem \"ed25519\"", response.body
+    assert_no_match 'gem "jwt-eddsa"', response.body
+    assert_match "Upgrading to 0.12", response.body
+    assert_match "JWT::PQ::CompositeKey", response.body
+    assert_no_match "when EdDSA&nbsp;+&nbsp;ML-DSA beats", response.body
   end
 
   test "GET /hybrid installs jwt-pq 0.12 with no extra gem" do
