@@ -34,7 +34,7 @@ bin/rails jwks:rotate           # Rotate the long-lived JWKS key pair
 - `app/controllers/pages_controller.rb` — static landing / docs pages
 - `app/controllers/concerns/size_limited.rb` — input byte caps for `/verify`
 - `app/services/verifier.rb` — wraps `JWT.decode` and normalises errors to a struct
-- `app/services/sample_token_factory.rb` — generates ephemeral ML-DSA keys + signs a demo token
+- `app/services/sample_token_factory.rb` — generates ephemeral ML-DSA and composite ML-DSA keys + signs a demo token
 - `app/services/jwks_key_store.rb` — long-lived ML-DSA-65 key pair persisted on the Kamal volume
 - `app/javascript/controllers/debugger_controller.js` — Stimulus controller for the `/debugger` page
 - `config/deploy.yml` — Kamal config;
@@ -46,8 +46,8 @@ bin/rails jwks:rotate           # Rotate the long-lived JWKS key pair
 - Solid Queue / Solid Cache / Solid Cable (no Redis)
 - Puma behind Thruster
 - Kamal 2 for deploy
-- `jwt-pq ~> 0.11` (the whole reason this app exists)
-- `ed25519 ~> 1.4` (reserved for hybrid samples once the gem exposes a canonical hybrid JWK export)
+- `jwt-pq ~> 0.12` (the whole reason this app exists)
+- `ed25519 ~> 1.4` (used by jwt-pq only for its deprecated `EdDSA+ML-DSA-*` mode; the samples do not need it, since composite keys use Ruby's `openssl`)
 
 ## System dependency
 
@@ -67,9 +67,9 @@ Since jwt-pq 0.11 the gem ships precompiled platform gems that bundle liboqs (`x
 
 ## Rules
 
-- **Never expose a signing endpoint.** Verify and sample generation only. Samples use ephemeral keys destroyed (`Key#destroy!`) after signing.
+- **Never expose a signing endpoint.** Verify and sample generation only. Samples use ephemeral keys destroyed (`destroy!`) after signing.
 - **Cap inputs aggressively.** `/verify` rejects tokens > 16 KB and pubkeys > 8 KB. Rate limit is 10/min per IP. Do not raise these casually.
-- **Always destroy private key material** after use — `ensure key&.destroy!` in any path that allocates a `JWT::PQ::Key` or `JWT::PQ::HybridKey`.
+- **Always destroy private key material** after use — `ensure key&.destroy!` in any path that allocates a `JWT::PQ::Key`, `JWT::PQ::CompositeKey` or `JWT::PQ::HybridKey`.
 - **Never log user input** — `priv` is in `filter_parameters`; do not add other params that could carry credentials.
 - **Never commit `config/master.key`.** It's gitignored. If it ever lands in the index, stop and fix before committing.
 - **Do not add auth, analytics, or user-submitted persistence.** The site is read-only public by design.
@@ -91,5 +91,5 @@ When the gem releases a version:
 
 - Bump the `Gemfile` constraint and run `bundle update jwt-pq`.
 - Run the full test suite — fixture tokens / JWKs may need regenerating via `bin/rails runner script/generate_fixtures.rb`.
-- If the gem adds a canonical hybrid JWK export, enable hybrid samples in `SampleTokenFactory` and un-hide the hybrid buttons in the `/debugger` view.
+- If the gem adds or removes an algorithm, keep `SampleTokenFactory::ALGORITHMS`, the `samples` route constraint, the sample buttons in `app/views/shared/_debugger.html.erb` and `VerifyController::ALLOWED_ALGS` in step. An algorithm whose keys have no JWK form (such as the deprecated `EdDSA+ML-DSA-*`) can be neither sampled nor verified here.
 - Update copy on `/quickstart`, `/algorithms`, `/hybrid`, `/security` if the public API or threat model changed.
