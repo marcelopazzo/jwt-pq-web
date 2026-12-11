@@ -39,7 +39,7 @@ gem "kamal", require: false
 gem "thruster", require: false
 
 # Post-quantum JWT signatures (ML-DSA and composite ML-DSA)
-gem "jwt-pq", "~> 0.11"
+gem "jwt-pq", "~> 0.12"
 
 group :development, :test do
   # See https://guides.rubyonrails.org/debugging_rails_applications.html#debugging-with-the-debug-gem
