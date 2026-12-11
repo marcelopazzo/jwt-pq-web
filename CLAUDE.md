@@ -47,7 +47,6 @@ bin/rails jwks:rotate           # Rotate the long-lived JWKS key pair
 - Puma behind Thruster
 - Kamal 2 for deploy
 - `jwt-pq ~> 0.12` (the whole reason this app exists)
-- `ed25519 ~> 1.4` (used by jwt-pq only for its deprecated `EdDSA+ML-DSA-*` mode; the samples do not need it, since composite keys use Ruby's `openssl`)
 
 ## System dependency
 
@@ -69,7 +68,7 @@ Since jwt-pq 0.11 the gem ships precompiled platform gems that bundle liboqs (`x
 
 - **Never expose a signing endpoint.** Verify and sample generation only. Samples use ephemeral keys destroyed (`destroy!`) after signing.
 - **Cap inputs aggressively.** `/verify` rejects tokens > 16 KB and pubkeys > 8 KB. Rate limit is 10/min per IP. Do not raise these casually.
-- **Always destroy private key material** after use — `ensure key&.destroy!` in any path that allocates a `JWT::PQ::Key`, `JWT::PQ::CompositeKey` or `JWT::PQ::HybridKey`.
+- **Always destroy private key material** after use — `ensure key&.destroy!` in any path that allocates a `JWT::PQ::Key` or `JWT::PQ::CompositeKey`.
 - **Never log user input** — `priv` is in `filter_parameters`; do not add other params that could carry credentials.
 - **Never commit `config/master.key`.** It's gitignored. If it ever lands in the index, stop and fix before committing.
 - **Do not add auth, analytics, or user-submitted persistence.** The site is read-only public by design.
@@ -91,5 +90,5 @@ When the gem releases a version:
 
 - Bump the `Gemfile` constraint and run `bundle update jwt-pq`.
 - Run the full test suite — fixture tokens / JWKs may need regenerating via `bin/rails runner script/generate_fixtures.rb`.
-- If the gem adds or removes an algorithm, keep `SampleTokenFactory::ALGORITHMS`, the `samples` route constraint, the sample buttons in `app/views/shared/_debugger.html.erb` and `VerifyController::ALLOWED_ALGS` in step. An algorithm whose keys have no JWK form (such as the deprecated `EdDSA+ML-DSA-*`) can be neither sampled nor verified here.
+- If the gem adds or removes an algorithm, keep `SampleTokenFactory::ALGORITHMS`, the `samples` route constraint, the sample buttons in `app/views/shared/_debugger.html.erb` and `VerifyController::ALLOWED_ALGS` in step. An algorithm whose keys have no JWK form can be neither sampled nor verified here.
 - Update copy on `/quickstart`, `/algorithms`, `/hybrid`, `/security` if the public API or threat model changed.

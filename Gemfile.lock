@@ -420,7 +420,6 @@ DEPENDENCIES
   bundler-audit
   capybara
   debug
-  ed25519 (~> 1.4)
   importmap-rails
   jbuilder
   jwt-pq (~> 0.11)
