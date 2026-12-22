@@ -131,7 +131,7 @@
       exported <code>kid</code> stays the bare thumbprint.
     </p>
 
-    <h2>Performance</h2>
+    <h2 id="performance">Performance</h2>
     <p>
       <code>JWT.encode</code> and <code>JWT.decode</code>, measured with the
       gem's <code>bench/sign_throughput.rb</code> and
@@ -182,6 +182,7 @@
     <ul>
       <li><strong>NIST ACVP known-answer tests.</strong> CI runs the full sigVer KAT subset shipped with liboqs against <code>Key#verify</code> for ML-DSA-44/65/87, covering positive and negative cases, on every push.</li>
       <li><strong>Cross-language interop.</strong> For ML-DSA-44, ML-DSA-65 and ML-DSA-87, a workflow exchanges whole JWTs with the Node.js <code>jose</code> library in both directions, each side verifying with the other's public JWK and computing the same RFC&nbsp;7638 thumbprint, and both rejecting a tampered payload or a key of another parameter set. It also exchanges raw signatures with <code>dilithium-py</code> in both directions and checks that an exported JWK's <code>pub</code> decodes to a working public key. Since 0.8.0 it also exchanges private JWKs with <code>jose</code> in both directions, each side deriving the same key from the other's seed and signing with it. It runs on every push to <code>main</code>, on every pull request and weekly. Public and private PEMs are exchanged with OpenSSL in both directions in the test suite, where Ruby's OpenSSL supports ML-DSA.</li>
+      <li><strong>Interop with ruby-jwt's own ML-DSA.</strong> The test suite exchanges tokens, public and private JWKs, and PEMs with ruby-jwt 3.5.0 and later, in both directions and for the three parameter sets, with the ruby-jwt side in its own process without jwt-pq. Both must compute the same RFC&nbsp;7638 thumbprint and reject a tampered token and a key of another parameter set. It runs in CI where Ruby links OpenSSL&nbsp;3.5 or later.</li>
       <li><strong>Composite ML-DSA.</strong> The suite runs the five JOSE examples of the draft's Appendix&nbsp;A: the public key and thumbprint derived from each private JWK, the message representative, the signature and the whole JWS. The interop workflow exchanges whole tokens with <a href="https://pkg.go.dev/github.com/jwx-go/compsig/v4" rel="noopener" target="_blank"><code>jwx-go/compsig</code></a>, a Go implementation of revision&nbsp;07, in both directions for all five algorithms, the same way as with <code>jose</code>: matching thumbprints, and a tampered token and a key of another algorithm rejected on both sides. Each side also imports the other's private JWK, writes back the same <code>priv</code> and signs with it.</li>
       <li><strong>RFC&nbsp;9964 example keys.</strong> The RFC&nbsp;7638 thumbprints of the three example public keys in RFC&nbsp;9964 Appendix&nbsp;A.1 are checked against the <code>kid</code> values the RFC publishes, and the three example keys are derived from their seeds.</li>
       <li><strong>Seeded key generation.</strong> <code>Key.from_seed</code> is checked against all 75 NIST ACVP <code>ML-DSA-keyGen-FIPS204</code> vectors, and against OpenSSL where Ruby's OpenSSL supports ML-DSA. Each time liboqs loads, jwt-pq runs one known-answer vector per parameter set and does not use seeded generation if it fails.</li>

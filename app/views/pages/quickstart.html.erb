@@ -20,16 +20,38 @@
   </header>
 
   <article class="prose-doc">
+    <h2 id="do-you-need-jwt-pq">Do you need jwt-pq?</h2>
+    <p>
+      ruby-jwt has its own ML-DSA since 3.5.0: <code>ML-DSA-44</code>,
+      <code>ML-DSA-65</code> and <code>ML-DSA-87</code> with
+      <code>OpenSSL::PKey</code> keys, and <code>AKP</code> JWKs. It needs
+      Ruby linked against OpenSSL&nbsp;3.5 or later, and the
+      <code>openssl</code> gem 3.0 or later. If every host has that and plain
+      ML-DSA is all you need, ruby-jwt alone is enough. Use jwt-pq when you
+      need any of these:
+    </p>
+    <ul>
+      <li>ML-DSA where Ruby links an older OpenSSL (Ubuntu 24.04, Debian 12): jwt-pq brings liboqs.</li>
+      <li>Faster signing and verifying, with liboqs (<%= link_to "measured", algorithms_path(anchor: "performance") %> through jwt-pq on both backends).</li>
+      <li>The experimental <%= link_to "composite signatures", hybrid_path %>: ML-DSA with ECDSA or Ed25519.</li>
+      <li>A <a href="#remote-jwks">remote JWKS loader</a> with caching, key rotation and a stale fallback.</li>
+      <li><code class="code-inline">destroy!</code>, to wipe a private key from memory (at once on liboqs).</li>
+    </ul>
+    <p>
+      The two also work together: see
+      <a href="#with-ruby-jwt-ml-dsa">Use it with ruby-jwt's own ML-DSA</a>.
+    </p>
+
     <h2>Requirements</h2>
     <ul>
       <li>Ruby &ge; 3.2 — CI covers 3.2, 3.3, 3.4, and 4.0 on Linux and macOS.</li>
-      <li>ruby-jwt &ge; 3.2 (the <code>jwt</code> gem). Earlier 3.x releases are affected by <a href="https://github.com/advisories/GHSA-c32j-vqhx-rx3x" rel="noopener" target="_blank">GHSA-c32j-vqhx-rx3x</a>, which has no patch release before 3.2.0.</li>
+      <li>ruby-jwt &ge; 3.3.1 (the <code>jwt</code> gem, 3.x). Earlier 3.x releases are affected by <a href="https://github.com/jwt/ruby-jwt/security/advisories/GHSA-gp6v-qjfx-hrxc" rel="noopener" target="_blank">GHSA-gp6v-qjfx-hrxc</a>: a token whose <code>nbf</code> is not a number passes the Not Before check.</li>
       <li>Nothing else on the platforms with a precompiled gem: Linux x86_64 and aarch64 (glibc 2.28 or later, or musl), and macOS on Apple silicon (macOS 11 or later).</li>
       <li>Elsewhere, a C compiler (gcc or clang) and CMake &ge; 3.15 to build the bundled liboqs from the source gem, only at install time. Neither is needed with <code class="code-inline">JWT_PQ_BACKEND=openssl</code> (see <a href="#backends">Backends</a>) or a system liboqs: the source gem then builds nothing and needs no build tools, not even <code>make</code>.</li>
     </ul>
 
     <h2>Install the gem</h2>
-<pre><code>gem "jwt-pq", "~&gt; 0.12"</code></pre>
+<pre><code>gem "jwt-pq", "~&gt; 0.13"</code></pre>
     <p>
       The experimental <%= link_to "composite ML-DSA", hybrid_path %>
       algorithms need no extra gem: their ECDSA or Ed25519 half uses Ruby's
@@ -81,7 +103,7 @@ export OQS_LIB=/usr/local/lib/liboqs.so</code></pre>
 
     <h2 id="backends">Backends</h2>
     <p>
-      ML-DSA runs on one of two backends. <strong>liboqs is the default and
+      <code>JWT::PQ::Key</code> keys run on one of two backends. <strong>liboqs is the default and
       the recommended one</strong>: it needs nothing beyond the install
       above, and it signs and verifies faster. Where there is no precompiled
       gem and you cannot install CMake, and Ruby links OpenSSL&nbsp;3.5 or
@@ -264,10 +286,20 @@ full_key = JWT::PQ::Key.from_pem_pair(public_pem: spki, private_pem: pkcs8)</cod
       <code class="code-inline">fetch</code> and
       <code class="code-inline">loader</code>, where it was left out, and
       <code class="code-inline">JWT::PQ::JWK.import</code> accepts it where
-      it raised. The older <code>EdDSA+ML-DSA-*</code> hybrid format is deprecated
-      and will be removed in a later release;
+      it raised.
+    </p>
+    <p>
+      Upgrading to 0.13: the <code>EdDSA+ML-DSA-*</code> hybrid format,
+      deprecated in 0.12, is gone, and tokens signed with it no longer
+      verify. If you use it, move to a composite algorithm on 0.12.x, which
+      has both formats, before you upgrade:
       <a href="https://github.com/marcelopazzo/jwt-pq/blob/main/MIGRATING.md#from-eddsaml-dsa--to-composite-ml-dsa" rel="noopener" target="_blank">MIGRATING.md</a>
-      has the steps to move to a composite algorithm.
+      has the steps. Your app must be on ruby-jwt 3.3.1 or later; ruby-jwt
+      3.3 reorganized its error classes, so check its
+      <a href="https://github.com/jwt/ruby-jwt/blob/main/UPGRADING.md" rel="noopener" target="_blank">UPGRADING.md</a>
+      if you rescue them. With ruby-jwt 3.5.0 or later,
+      <code>OpenSSL::PKey</code> keys now work for <code>ML-DSA-*</code>
+      next to jwt-pq's own; 0.12 and earlier reject them.
     </p>
 
     <p>
@@ -279,6 +311,37 @@ full_key = JWT::PQ::Key.from_pem_pair(public_pem: spki, private_pem: pkcs8)</cod
     </p>
 <pre><code>key.jwk_thumbprint      # =&gt; "Suiu29qb..."
 key.jwk_thumbprint_uri  # =&gt; "urn:ietf:params:oauth:jwk-thumbprint:sha-256:Suiu29qb..."</code></pre>
+
+    <h2 id="with-ruby-jwt-ml-dsa">Use it with ruby-jwt's own ML-DSA</h2>
+    <p>
+      Tokens, JWKs and PEMs are the same in both, so one side can issue with
+      ruby-jwt 3.5.0 or later and the other verify with jwt-pq, or the
+      reverse. In one process, the key you pass decides which one does the
+      work:
+    </p>
+    <ul>
+      <li><code>JWT::PQ::Key</code>, or a JWK made from one: jwt-pq, on its <a href="#backends">backend</a>.</li>
+      <li><code>OpenSSL::PKey</code>, or a JWK made from one: ruby-jwt, on OpenSSL, whatever <code>JWT_PQ_BACKEND</code> says.</li>
+      <li>An <code>AKP</code> JWK or JWKS given as a Hash: jwt-pq, once <code>jwt/pq</code> is required.</li>
+    </ul>
+    <p>
+      To move a key from one to the other, go through PEM:
+    </p>
+<pre><code>pq_key      = JWT::PQ::Key.from_pem(openssl_key.private_to_pem)
+openssl_key = OpenSSL::PKey.read(pq_key.private_to_pem)</code></pre>
+    <p>
+      The default <code>kid</code> differs: jwt-pq uses the RFC&nbsp;7638
+      thumbprint, ruby-jwt a digest of the public key. Set <code>kid</code>
+      yourself, or make ruby-jwt use the thumbprint too, for all its key
+      types:
+    </p>
+<pre><code>JWT.configuration.jwk.kid_generator_type = :rfc7638_thumbprint</code></pre>
+    <p>
+      The README's
+      <a href="https://github.com/marcelopazzo/jwt-pq#using-both" rel="noopener" target="_blank">Using both</a>
+      section lists what else requiring <code>jwt/pq</code> changes for code
+      written against ruby-jwt's ML-DSA.
+    </p>
 
     <h2>Serve a JWKS</h2>
     <p>
@@ -292,7 +355,7 @@ File.write("public/.well-known/jwks.json", jwks.to_json)</code></pre>
     <p>
       ML-DSA keys also work through ruby-jwt's own JWK API, which helps when
       the same set carries classical keys during a migration.
-      <code class="code-inline">require "jwt/pq"</code> registers the
+      <code class="code-inline">require "jwt/pq"</code> registers jwt-pq's
       <code>AKP</code> key type, so <code class="code-inline">JWT::JWK.new</code>,
       <code class="code-inline">JWT::JWK.import</code> and
       <code class="code-inline">JWT::JWK::Set</code> accept ML-DSA keys next
@@ -302,7 +365,7 @@ File.write("public/.well-known/jwks.json", jwks.to_json)</code></pre>
 <pre><code>jwks = JWT::JWK::Set.new([JWT::JWK.new(key_current), JWT::JWK.new(rsa_key)])
 File.write("public/.well-known/jwks.json", JSON.generate(jwks.export))</code></pre>
 
-    <h2>Consume a remote JWKS</h2>
+    <h2 id="remote-jwks">Consume a remote JWKS</h2>
     <p>
       Since 0.8.1, pass <code class="code-inline">JWT::PQ::JWKSet.loader</code>
       to ruby-jwt's <code>jwks:</code> option. It fetches the document over

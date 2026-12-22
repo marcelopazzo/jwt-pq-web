@@ -218,7 +218,8 @@
     white-space: nowrap;
   }
 
-  .prose-doc a {
+  .prose-doc a,
+  .hero__lede a {
     color: var(--color-accent);
     text-decoration: underline;
     text-decoration-color: color-mix(in oklch, var(--color-accent) 40%, transparent);
@@ -226,8 +227,14 @@
     transition: text-decoration-color 150ms ease;
   }
 
-  .prose-doc a:hover {
+  .prose-doc a:hover,
+  .hero__lede a:hover {
     text-decoration-color: var(--color-accent);
+  }
+
+  /* Clears the sticky header when an in-page link scrolls here. */
+  .prose-doc h2[id] {
+    scroll-margin-top: 5rem;
   }
 
   .prose-doc h2 {

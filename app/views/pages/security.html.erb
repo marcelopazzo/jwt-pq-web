@@ -27,7 +27,11 @@
         liboqs, or to OpenSSL&nbsp;3.5+ with
         <code>JWT_PQ_BACKEND=openssl</code>, and the ECDSA and Ed25519 halves
         of composite signatures to Ruby's <code>openssl</code> — it does not
-        reimplement crypto.
+        reimplement crypto. An <code>OpenSSL::PKey</code> key given to
+        <code>JWT.encode</code> or <code>JWT.decode</code> for
+        <code>ML-DSA-*</code> is handled by ruby-jwt 3.5.0 and later, on
+        OpenSSL, not by jwt-pq: what this page says about jwt-pq's keys,
+        <code>destroy!</code> included, does not cover it.
       </li>
       <li>
         <strong>Algorithm confusion.</strong> Decoding requires an explicit

@@ -52,19 +52,21 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     assert_no_match "rescue JWT::PQ::Error", response.body
   end
 
-  test "GET /quickstart pins jwt-pq 0.12 and points EdDSA+ML-DSA-* users to MIGRATING.md" do
+  test "GET /quickstart pins jwt-pq 0.13 and points EdDSA+ML-DSA-* users to MIGRATING.md" do
     get "/quickstart"
-    assert_match 'gem "jwt-pq", "~&gt; 0.12"', response.body
+    assert_match 'gem "jwt-pq", "~&gt; 0.13"', response.body
     assert_match "MIGRATING.md#from-eddsaml-dsa--to-composite-ml-dsa", response.body
     assert_no_match 'gem "jwt-eddsa"', response.body
     assert_match "Upgrading to 0.12", response.body
+    assert_match "Upgrading to 0.13", response.body
+    assert_no_match "will be removed in a later release", response.body
     assert_match "JWT::PQ::CompositeKey", response.body
     assert_no_match "when EdDSA&nbsp;+&nbsp;ML-DSA beats", response.body
   end
 
-  test "GET /hybrid installs jwt-pq 0.12 with no extra gem" do
+  test "GET /hybrid installs jwt-pq 0.13 with no extra gem" do
     get "/hybrid"
-    assert_match 'gem "jwt-pq", "~&gt; 0.12"', response.body
+    assert_match 'gem "jwt-pq", "~&gt; 0.13"', response.body
     assert_no_match 'gem "ed25519"', response.body
     assert_no_match 'gem "jwt-eddsa"', response.body
   end
@@ -90,7 +92,7 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     assert_match "JWT_PQ_BACKEND=openssl bundle install", response.body
     assert_match "JWT::PQ.backend", response.body
     assert_match "CMake &ge; 3.15 to build the bundled liboqs", response.body
-    assert_match "ruby-jwt &ge; 3.2", response.body
+    assert_match "ruby-jwt &ge; 3.3.1", response.body
     assert_match "bundle config build.jwt-pq JWT_PQ_USE_SYSTEM_LIBRARIES=1", response.body
     assert_no_match "bundle config build.jwt-pq --use-system-libraries", response.body
     assert_match "Upgrading to 0.10", response.body
@@ -105,6 +107,25 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     assert_match "JWT::JWK::Set.new", response.body
     assert_match "algorithms: %w[RS256 ML-DSA-65], jwks: jwks", response.body
     assert_match "https://docs.jwt-pq.marcelopazzo.com", response.body
+  end
+
+  test "GET /quickstart says when ruby-jwt's own ML-DSA is enough and how to use both" do
+    get "/quickstart"
+    assert_select "h2#do-you-need-jwt-pq"
+    assert_select "h2#with-ruby-jwt-ml-dsa"
+    assert_match "ruby-jwt has its own ML-DSA since 3.5.0", response.body
+    assert_match "OpenSSL::PKey.read(pq_key.private_to_pem)", response.body
+    get "/"
+    assert_select "a[href=?]", "/quickstart#do-you-need-jwt-pq"
+  end
+
+  test "in-page links on the docs pages have a target" do
+    %w[/quickstart /algorithms /hybrid /security].each do |path|
+      get path
+      css_select("a[href^='#']").each { |link| assert_select link["href"] }
+    end
+    get "/algorithms"
+    assert_select "h2#performance"
   end
 
   test "GET /quickstart pins the algorithm in every JWT.decode that verifies" do
@@ -158,14 +179,14 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     assert_select ".prose-doc a[href=?]", "/hybrid"
   end
 
-  test "no page documents the deprecated EdDSA+ML-DSA-* mode" do
+  test "no page documents the removed EdDSA+ML-DSA-* mode" do
     %w[/ /quickstart /algorithms /hybrid /security /debugger].each do |path|
       get path
       assert_no_match "HybridKey", response.body, path
       assert_no_match "hybrid_algorithm", response.body, path
       assert_no_match 'gem "ed25519"', response.body, path
       assert_no_match "pq_alg", response.body, path
-      # /quickstart keeps one pointer to MIGRATING.md in its 0.12 upgrade note.
+      # /quickstart keeps one pointer to MIGRATING.md in its 0.13 upgrade note.
       assert_no_match "EdDSA+ML-DSA", response.body, path unless path == "/quickstart"
     end
   end
