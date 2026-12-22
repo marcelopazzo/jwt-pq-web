@@ -24,7 +24,7 @@ FROM base AS build
 # liboqs backend (JWT_PQ_BACKEND unset).
 RUN apt-get update -qq && \
     apt-get install --no-install-recommends -y \
-      build-essential git libyaml-dev pkg-config && \
+      build-essential git libssl-dev libyaml-dev pkg-config && \
     rm -rf /var/lib/apt/lists /var/cache/apt/archives
 
 COPY Gemfile Gemfile.lock ./
